@@ -168,7 +168,8 @@ query runs on a cluster with Polars Nanook: `lf.remote(ctx).collect()`
 To find out why a query is slow or where its memory goes, profile it:
 `pl.Config.enable_monitoring()` sends the plan and per-operator metrics of
 a local query to a Polars Nanook workspace (setup in "Profiling local
-queries" in `references/nanook.md`). `LazyFrame.profile()` was removed in
+queries" in `references/nanook.md`). When the Nanook MCP server's tools are
+available, read the profile with them. `LazyFrame.profile()` was removed in
 Polars 2.0. Without an account, `show_graph(plan_stage="physical")` still
 shows operations that cannot stream (`references/memory.md`).
 
@@ -247,8 +248,10 @@ opens with a `## Contents` line for jumping to a section.
   diagnosis, operations that cannot stream. MUST read before working around
   an out-of-memory error.
 - `references/nanook.md` — Polars Nanook (formerly Polars Cloud /
-  On-Prem): authentication, compute and cluster contexts,
-  `.remote(ctx).collect()`, distributed execution, worker memory, and
-  profiling local queries with `pl.Config.enable_monitoring()`. MUST read
+  On-Prem): authentication, serverless, AWS and cluster contexts,
+  `.remote(ctx).collect()`, distributed execution, connected Iceberg
+  catalogs, worker memory, profiling local queries with
+  `pl.Config.enable_monitoring()`, and reading profiles through the
+  Nanook MCP server. MUST read
   before writing `polars_nanook` or `polars_cloud` code or profiling a
   query.
