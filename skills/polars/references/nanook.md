@@ -2,10 +2,12 @@
 
 Polars Nanook runs the same lazy Polars query on one large machine or
 distributed over a cluster: `.collect()` becomes `.remote(ctx).collect()`,
-with no other changes. It also profiles queries that run locally with
-open-source Polars, with no cluster involved. Nanook replaces the
-products formerly called Polars Cloud (now the AWS deployment) and Polars
-On-Prem (now the Helm chart, bare-metal and Ray deployments).
+with no other changes. The compute runs on serverless machines that Nanook
+operates, on EC2 instances in the user's AWS account, or on a cluster the
+user runs. Nanook also profiles queries that run locally with open-source
+Polars, with no cluster involved. Nanook replaces the products formerly
+called Polars Cloud (now the AWS deployment) and Polars On-Prem (now the
+Helm chart, bare-metal and Ray deployments).
 
 Use it when the user mentions Nanook, Polars Cloud, Polars On-Prem,
 `polars_nanook`, `polars_cloud`, a `ComputeContext` or `ClusterContext`,
@@ -15,14 +17,16 @@ SKILL.md still applies: build one lazy query, then execute it once.
 
 ## Contents
 
-Install and authenticate; profiling local queries; contexts; running a
-remote query; results; distributed vs single node; data, packages and
-versions; memory; old names; docs map.
+Install and authenticate; profiling local queries; reading profiles with
+the MCP server; contexts; serverless; running a remote query; results;
+distributed vs single node; data, packages and versions; catalogs; memory;
+old names; docs map.
 
 ## Install and authenticate
 
 ```bash
 pip install polars polars-nanook      # CLI: `nanook`
+pip install 'polars-nanook[pyiceberg]'    # also needed for catalog names (see Catalogs)
 ```
 
 `polars-nanook` pins the exact `polars` version it was built for, so do not
@@ -92,14 +96,44 @@ Requirements and side effects:
   names, file paths and literal values from filters, so check with the
   user before monitoring sensitive queries.
 
+## Reading profiles with the MCP server
+
+The Nanook MCP server lets an agent read the profiles of local and remote
+queries itself. When its tools are available (named `nanook`), use them
+instead of sending the user to the portal:
+
+| Tool | Use |
+|---|---|
+| `list_workspaces`, `list_queries` | find the query, newest first |
+| `analyse_query` | start here: timeline, stages, hottest operators, I/O |
+| `get_stage` | one stage: per-worker timings (skew), shuffle sizes, physical plan |
+| `get_query_plans` | logical plan and a summary of the stages |
+| `start_compute`, `stop_compute` | start or stop compute in a workspace connected to AWS |
+
+- `start_compute` starts EC2 instances that the user pays for until they
+  stop, and `stop_compute` fails the queries still running on the
+  cluster. Ask before calling either.
+- Without the tools, suggest that the user adds the server; do not change
+  their MCP configuration yourself. In Claude Code:
+
+  ```bash
+  claude mcp add --transport http nanook https://mcp.nanook.pola.rs/mcp
+  ```
+
+  Then sign in with `/mcp` and select `nanook`. The server acts as the user
+  and sees their workspaces. Other clients: docs path `get-started/mcp`.
+
 ## Contexts
 
 A context says where remote queries run.
 
 ```python
+# serverless: Nanook runs the machines (see Serverless)
+ctx = pn.ComputeContext(workspace="My workspace", provider="serverless", cpus=4, memory=16)
+
 # AWS: Nanook starts EC2 instances in the workspace's AWS account
-ctx = pn.ComputeContext(workspace="My workspace", cpus=8, memory=32, cluster_size=4)
-ctx = pn.ComputeContext(workspace="My workspace", instance_type="m7i.xlarge")
+ctx = pn.ComputeContext(workspace="My workspace", provider="aws", cpus=8, memory=32, cluster_size=4)
+ctx = pn.ComputeContext(workspace="My workspace", provider="aws", instance_type="m7i.xlarge")
 
 # a cluster you run (Helm chart, bare-metal): connect to its scheduler
 ctx = pn.ClusterContext(uri="https://scheduler.internal")
@@ -108,10 +142,17 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 
 - `ComputeContext` arguments are keyword-only. `memory` and `storage` are
   GB, and `cpus`/`memory` are lower bounds. `cluster_size` defaults to 1.
-- With no size given, a `ComputeContext` uses the workspace defaults.
-- An AWS cluster starts on the first query (about a minute) and keeps
-  running until `idle_timeout_mins` without queries. Unset, it uses the
-  workspace default (60 unless an admin changed it); the minimum is 10.
+- Without `provider`, `NANOOK_DEFAULT_PROVIDER` applies, then the
+  workspace's default provider. A workspace without an AWS account
+  connected defaults to serverless.
+- On AWS, a context with no size uses the workspace defaults. Serverless
+  has no defaults: set `cpus` and `memory`.
+- AWS compute runs on ARM64 unless `instance_type` names another
+  architecture.
+- The cluster starts on the first query (about a minute on AWS; about a
+  second on serverless, 20 seconds from cold) and keeps running until
+  `idle_timeout_mins` without queries. Unset, it uses the workspace's
+  idle timeout for that provider; the minimum is 10.
 - Stop it when done:
   - `with pn.ComputeContext(...) as ctx:` makes `ctx` the default inside
     the block and stops the cluster on exit.
@@ -120,6 +161,44 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 - `pn.set_compute_context(ctx)` sets a default, after which
   `lf.remote().collect()` needs no argument. It also works as a `with`
   block or a decorator.
+- `ctx.cluster_info()` shows the cluster's versions, where results without
+  a sink go, whether local paths are allowed, and how many workers a query
+  can use.
+
+## Serverless
+
+Serverless (beta) is on for every workspace and needs no deployment.
+
+```python
+ctx = pn.ComputeContext(
+    workspace="My workspace",
+    provider="serverless",
+    region="us-east-2",          # default: the workspace's region
+    cpus=4,
+    memory=16,
+    cluster_size=2,
+)
+with ctx:
+    df = query.remote(ctx).collect()
+```
+
+- Regions: `us-east-1`, `us-east-2`, `eu-central-1`, `eu-north-1`,
+  `eu-west-1`, `ap-southeast-2`. Use the region of the data.
+- Nodes are ARM64 with at least 2 CPUs and 4 GB. `storage` and
+  `instance_type` are not supported, and there is no autoscaling, GPU or
+  HDFS.
+- Only the latest `polars` and `polars-nanook` releases are supported, so
+  upgrade both before blaming the query.
+- The workers read and write S3 in their own region only: no HTTP URLs,
+  GCS or Azure. Each bucket needs the bucket policy shown in the portal
+  under *Integrations > Infrastructure > Serverless*. Keep its condition
+  on the workspace ID. A bucket with its own KMS key also needs
+  `kms:Decrypt` and `kms:GenerateDataKey` for the same role.
+- The data a query processes runs through Polars' AWS account. Check with
+  the user before running sensitive data on serverless.
+- Billing is per vCPU-hour and GB-hour of memory, scheduler included,
+  from start until stop. Scope the context with `with` or call
+  `ctx.stop()`.
 
 ## Running a remote query
 
@@ -150,18 +229,21 @@ query.remote(ctx).sink_parquet("s3://bucket/out/").await_result()   # large resu
 
 - `.collect()` gathers the whole result on one worker and sends it to the
   client. Use it only for results that fit in memory.
-- Sink large results: `.sink_parquet`, `.sink_csv`, `.sink_ipc` and
-  `.sink_iceberg` write from the workers.
+- Sink large results: `.sink_parquet`, `.sink_csv`, `.sink_ipc`,
+  `.sink_iceberg` and `.sink_delta` write from the workers.
   - A sink returns as soon as the query is submitted;
     `.await_result()` waits and raises if the query failed.
   - A path without an extension (`s3://bucket/out/`) is a directory where
     every worker writes its own files.
   - A single file (`out.parquet`) needs `sink_to_single_file=True` and is
     written by one worker. Without the flag, the sink raises `ValueError`.
+  - `.sink_delta` commits all files as one Delta version. On a Helm chart
+    or bare-metal cluster, the workers need `deltalake` installed and
+    `worker.extras.deltalake.enabled` set.
 - `.show()`, `.execute()` and `.await_and_scan()` keep the result in the
-  cluster's results location. On AWS it is set up automatically and kept
-  for one day. On a cluster you run, they need an "anonymous results"
-  location configured.
+  cluster's results location. On serverless and AWS it is set up
+  automatically and kept for one day. On a cluster you run, they need an
+  "anonymous results" location configured.
 - `.remote(ctx).explain()` and `.show_graph()` show the distributed plan
   without running it.
 
@@ -198,20 +280,56 @@ engine.
   (`s3://`, `gs://`, `az://`, ...) or a filesystem shared by every worker.
   A local path fails with `InvalidOperationError: 'file://' uri not
   supported as scan`: upload the data to object storage first.
+  - On serverless, only S3 in the cluster's region (see Serverless).
   - On AWS, the workers read S3 through their IAM role.
   - For other storage, pass `storage_options` or a `credential_provider`.
 - **Python UDFs and plugins** need their packages on the workers as well as
-  the client. On AWS, pass `requirements="requirements.txt"` to
-  `ComputeContext`; on a cluster you run, install them in the worker image.
+  the client. On serverless and AWS, pass `requirements="requirements.txt"`
+  to `ComputeContext`; on a cluster you run, install them in the worker
+  image. Serverless and default AWS workers are ARM64, so compiled
+  packages need ARM64 wheels.
 - **Versions must match.** For a `ClusterContext`, the client's `polars`
   must match the cluster's release, and Python must match to the patch
   version because UDFs are pickled. Mismatches show up as
   "deserialization failed" errors.
 
+## Catalogs
+
+A workspace can connect AWS Glue and S3 Tables Iceberg catalogs on the
+portal's *Catalogs* page. Queries then refer to a catalog by name, and
+Nanook gives the clusters and the workspace's members short-lived
+credentials for it, so no AWS keys go in `storage_options`.
+
+```python
+orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
+orders.remote(ctx).collect()
+
+query.remote(ctx).sink_iceberg("sales.daily", mode="append", catalog="lakehouse").await_result()
+```
+
+For a query that runs on the user's machine, install the resolver once per
+Python process:
+
+```python
+pn.CatalogResolver("My workspace").install()
+pl.scan_iceberg("sales.orders", catalog="lakehouse").collect()
+```
+
+- The client needs `pip install 'polars-nanook[pyiceberg]'`, also for
+  remote queries: `pl.scan_iceberg` raises
+  `ModuleNotFoundError: No module named 'pyiceberg'` without it.
+- Without the resolver, a local query looks the name up in PyIceberg's own
+  configuration (`~/.pyiceberg.yaml`, `PYICEBERG_*` variables), which can
+  point at a different catalog or none.
+- One process resolves catalogs of one workspace. If a catalog is moved,
+  restart the Python session.
+- Polars marks catalog names in `scan_iceberg` as unstable.
+
 ## Memory
 
 Each worker spills to disk like local Polars (`references/memory.md`).
 
+- **Serverless:** size nodes with `memory=`.
 - **AWS:** size machines with `memory=` or `instance_type=`. For heavy
   spills and shuffles, pick an instance type with local NVMe storage (for
   example `m8id.*`); otherwise spills go to a slow gp3 volume.
@@ -253,7 +371,9 @@ file:
 |---|---|
 | Quickstart, local profiling | `get-started` |
 | Reading a query profile | `run/query-profile` |
-| Choose AWS / Helm / bare-metal / Ray | `get-started/choose-a-deployment` |
+| MCP server for AI assistants | `get-started/mcp` |
+| Choose serverless / AWS / Helm / bare-metal / Ray | `get-started/choose-a-deployment` |
+| Serverless: first query, regions, bucket policy | `get-started/serverless`, `deploy/serverless` |
 | Login, service accounts | `run/authenticate` |
 | `ComputeContext` / `ClusterContext` | `run/compute-context`, `run/cluster-context` |
 | `.remote()`, sinks, stored results | `run/remote-query`, `run/stored-results` |
@@ -263,3 +383,6 @@ file:
 | Worker memory limits | `deploy/configure/workers` |
 | Error messages | `reference/errors` |
 | Cluster releases and pinned Polars versions | `releases` |
+
+Catalogs are not in the docs yet; the client's release notes are at
+`https://github.com/pola-rs/polars-nanook-client/releases`.
