@@ -2,7 +2,7 @@
   "name": "polars",
   "displayName": "Polars",
   "version": "0.4.1",
-  "description": "Official Polars skill: write fast, idiomatic lazy Polars in Python, answer data questions in one shot, run SQL, handle larger-than-memory data, run queries on Polars Nanook, and translate pandas to Polars.",
+  "description": "Official Polars skill: write fast, idiomatic lazy Polars in Python, answer data questions in one shot, run SQL, handle larger-than-memory data, run queries on Polars Nanook, translate pandas to Polars, and work with geospatial data in GeoPolars.",
   "author": {
     "name": "Polars",
     "url": "https://pola.rs"
@@ -20,6 +20,8 @@
     "data-transformation",
     "analytics",
     "sql",
-    "pandas"
+    "pandas",
+    "geospatial",
+    "geopolars"
   ]
 }
