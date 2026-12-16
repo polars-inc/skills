@@ -13,6 +13,9 @@ library for Python. It teaches coding agents to write fast, idiomatic Polars:
 - Run queries remotely and distributed with Polars Nanook (formerly Polars
   Cloud / On-Prem), on serverless compute or your own infrastructure, and
   profile local queries with `pl.Config.enable_monitoring()`
+- Work with geospatial data using GeoPolars: geometry columns, CRS-aware
+  distances, areas and buffers, GeoParquet, spatial joins, and porting
+  GeoPandas code
 
 The skill loads automatically when a task involves Polars or Python data
 processing. It does not cover GPU workloads.
@@ -78,6 +81,8 @@ skills/polars/
 └── references/                   # loaded on demand
     ├── contexts.md               # select, with_columns, filter, group_by, over, join
     ├── expressions.md            # str, dt, list, struct, selectors, cast, when/then
+    ├── geo.md                    # GeoPolars: geometry types, .geo expressions, CRS, GeoParquet
+    ├── geo-recipes.md            # spatial join, plotting, GeoPandas → GeoPolars
     ├── insight-recipes.md        # natural-language question to query recipes
     ├── lazy-api.md               # scan options, query plans, sinks, Polars 1.x
     ├── memory.md                 # memory budget, spilling, out-of-memory diagnosis

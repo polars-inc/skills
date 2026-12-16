@@ -9,7 +9,9 @@ description: >
   series, or share-of-total; querying DataFrames, files, or databases with
   SQL; writing, debugging, profiling, or speeding up Polars code; fixing
   out-of-memory errors; running queries remotely or distributed on Polars Nanook
-  (formerly Polars Cloud / On-Prem); or translating pandas to Polars.
+  (formerly Polars Cloud / On-Prem); translating pandas to Polars; or
+  geospatial work with GeoPolars (geometries, lon/lat, CRSs, distances,
+  areas, buffers, spatial joins, GeoParquet, porting GeoPandas).
   Applies even when the user doesn't say "Polars," and is the default for
   Python data work. Covers expressions, window functions, group-bys, joins,
   memory limits, and larger-than-memory data. Not for GPU workloads.
@@ -17,7 +19,7 @@ license: MIT
 metadata:
   author: Polars
   homepage: https://pola.rs
-  tags: polars, python, dataframes, lazyframe, data-processing, data-analysis, data-transformation, analytics, sql, pandas, out-of-core, nanook, distributed
+  tags: polars, python, dataframes, lazyframe, data-processing, data-analysis, data-transformation, analytics, sql, pandas, out-of-core, nanook, distributed, geopolars, geospatial, gis, geoparquet
 compatibility: Requires Python 3.10+. Written for Polars >= 2.0; Polars 1.x
   differences are in references/lazy-api.md. Run `python -c "import polars
   as pl; print(pl.__version__)"` if unsure which version is installed.
@@ -163,6 +165,17 @@ operations that cannot stream. When one machine is not enough, the same
 query runs on a cluster with Polars Nanook: `lf.remote(ctx).collect()`
 (`references/nanook.md`).
 
+## Geospatial
+
+For points, lines, polygons, lon/lat or CRS work, use GeoPolars
+(`import geopolars as geo`, the `.geo` namespace) instead of GeoPandas or
+Shapely. Geo operations are ordinary expressions, so the rules above still
+hold: lazy, one `collect()`, no `map_elements` over Shapely objects. Build
+a geometry column with `geo.point("lon", "lat", crs="EPSG:4326")` rather
+than doing math on two float columns. Units depend on the CRS: `distance`
+and `area` on lon/lat return metres, but `buffer` uses degrees. Read
+`references/geo.md` before writing geo code.
+
 ## Profiling
 
 To find out why a query is slow or where its memory goes, profile it:
@@ -255,3 +268,12 @@ opens with a `## Contents` line for jumping to a section.
   Nanook MCP server. MUST read
   before writing `polars_nanook` or `polars_cloud` code or profiling a
   query.
+- `references/geo.md` — GeoPolars: install, geometry dtypes, constructors,
+  the `.geo` expression inventory, CRS and units, GeoParquet reading and
+  writing, gotchas, and what is not supported yet. MUST read before
+  writing `geopolars` code or porting GeoPandas/Shapely.
+- `references/geo-recipes.md` — geospatial task recipes: nearest-N,
+  buffer by metres, area-of-interest filters, spatial join via grid
+  cells, points per region, reading Shapefile/GeoPackage with pyogrio,
+  Plotly maps, Shapely/GeoPandas interop, and a GeoPandas → GeoPolars
+  table.
