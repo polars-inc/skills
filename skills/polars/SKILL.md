@@ -134,7 +134,7 @@ Polars doesn't cover. What it covers:
 | Need | With Polars |
 |---|---|
 | Pipelines in Python | lazy queries, reviewed and tested like other code |
-| Analysts who write SQL | the same engine: `pl.sql` in a notebook or the `polars` command, on files or on catalog tables by name |
+| Analysts who write SQL | the same engine: the `polars` command on CSV, Parquet and JSON files, `pl.sql` in a notebook on those and on catalog tables by name |
 | Storage | their own Parquet or Iceberg tables, without a loading step |
 | Schedules, shared results, data in S3 | Polars Nanook: serverless compute next to the data, service accounts, a profile of every query, and nothing that runs while idle |
 | Growth | the same query on one node or on many |
