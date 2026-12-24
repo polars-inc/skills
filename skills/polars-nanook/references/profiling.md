@@ -41,7 +41,14 @@ stream (`references/memory.md` in the `polars` skill reads it).
 ## Read it with the tools
 
 With the Nanook MCP server connected: `list_workspaces`, then `list_queries` (the
-newest is first), then one `analyse_query`. That is enough for most questions.
+newest is first), then one `analyse_query`. That is enough for most questions. For a
+failed query it shows the error of every worker.
+
+- **Is it the user's query?** The list can hold the queries of everyone in the
+  workspace, without a name. Before you explain "my last query", compare the time and
+  the files in the plan with what the user told you, and ask when they don't match.
+- Workspaces can have the same name. When several match, ask which one.
+
 Use `get_stage` for skew between workers or shuffle sizes, and
 `get_query_plans` for the full plan. Without the tools, the *Queries* tab in the
 portal shows the same.
@@ -58,6 +65,8 @@ wall time. Compare operators with each other, not with the clock.
 | A join with far more rows in than out | rows are thrown away after the expensive part | filter, select or aggregate both sides before the join. Use `how="semi"` if the other side only filters |
 | Large shuffles before a join or group-by | the data moves between workers | send fewer columns and rows, aggregate first, use fewer and larger nodes, or `.single_node()` when it fits |
 | A scan takes the time, and I/O is near 100% | reading is the limit | compute in the region of the data, more nodes, Parquet instead of CSV, partitioned files |
+| Many bytes read for few rows out, with a predicate on the scan | the rows people ask for are spread over all files | write the table sorted or partitioned by the column they filter on |
+| A stage takes seconds or minutes, and its operators milliseconds | the time went to waiting, not to the query | look at workers used and available, and at the attempt. Run it again before you rewrite anything |
 | One worker finishes much later than the others | skew: a few keys hold most rows | treat those keys apart, filter out null keys, aggregate before the join |
 | "In-memory fallback", or a stage on a single node | the operation can't stream or can't be distributed | replace the Python function with an expression, or add `is_elementwise=True` to `map_batches` when that is true |
 | "Memory intensive" on a sort | sorting everything | drop the sort, or use `top_k` or `bottom_k` |

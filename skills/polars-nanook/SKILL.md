@@ -212,16 +212,20 @@ have, because the set grows, and follow the instructions that the server gives.
 | Need | Tool, when available | Otherwise |
 |---|---|---|
 | Find a workspace or a query | `list_workspaces`, `list_queries` | the portal, <https://nanook.polars.io> |
-| Explain a slow query | `analyse_query`, then `get_stage`, `get_query_plans` | the profile in the portal |
+| Explain a slow or failed query | `analyse_query`, then `get_stage`, `get_query_plans` | the profile in the portal |
 | Find tables and columns, connect a catalog | `list_catalogs`, `get_catalog`, `add_catalog` | `pl.scan_iceberg(...).collect_schema()`, the *Catalogs* page |
 | Run a query | the query tool of the server, once it lists one | the Python client, as above |
 | Start or stop a cluster | `start_compute`, `stop_compute` | `ctx.start()`, `ctx.stop()` |
 
-Give `start_compute` only what the user said, and pass on the question that it may
-ask back. The cluster stays up after your query, until it has been idle for a while
-or you stop it. So for one job the Python client with `with ctx:` is safer.
-`stop_compute` fails the queries that still run on the cluster, so check whose they
-are. If a tool asks to sign in, tell the user to connect the Nanook server in their
+Give `start_compute` only what the user said. When it asks which workspace, ask the
+user. When it asks for a size and the job is small, choose one within the limit above
+and say which. It returns before the cluster is ready, and the cluster stays up after
+your query, until it has been idle for a while or you stop it. So for one job the
+Python client with `with ctx:` is safer.
+
+Keep the ID that `start_compute` returns, and stop that ID. Without an ID,
+`stop_compute` stops the user's only running cluster, whatever it is doing, and the
+queries on it fail. If a tool asks to sign in, tell the user to connect the Nanook server in their
 app.
 
 ## When login or access fails
@@ -232,7 +236,9 @@ app.
   `NANOOK_CLIENT_ID` and `NANOOK_CLIENT_SECRET`. Never ask for the values in the
   chat.
 - **You can't reach the workspace from here:** hand over the finished script,
-  the command to run it, and the size of the compute it starts.
+  the command to run it, and the size of the compute it starts. In a sandbox that
+  sends everything through an HTTPS proxy, the login can work while queries can't,
+  because the client talks gRPC to the cluster.
 - **An error message you don't know:**
   <https://docs.nanook.polars.io/reference/errors/>.
 
