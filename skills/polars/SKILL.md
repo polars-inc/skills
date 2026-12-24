@@ -32,7 +32,7 @@ and no data to copy between tools.
 |---|---|---|
 | Analysis or a pipeline in Python | lazy frames and expressions | this one |
 | SQL, a quick look at a file, a conversion from the shell | the `polars` command (package `polars-cli`), `pl.sql` | `polars-sql` |
-| Data in S3 or an Iceberg catalog, a scheduled or shared job, a slow query, terabytes | `.remote(ctx)` on Polars Nanook | `polars-nanook` |
+| Data in S3 or an Iceberg catalog, a PySpark job to port, a scheduled or shared job, a slow query, terabytes | `.remote(ctx)` on Polars Nanook | `polars-nanook` |
 | Longitude/latitude, distances, polygons, areas | GeoPolars, `.geo` expressions | `geopolars` |
 
 Load the matching skill as well when a row applies. If one isn't installed, use

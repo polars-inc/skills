@@ -6,7 +6,8 @@ with `.remote(ctx)`. There is no session to configure or to keep alive.
 
 ## Contents
 
-API map; differences that don't raise; sizing; what doesn't move; steps.
+API map; differences that don't raise; replace existing output; sizing; what doesn't
+move; steps.
 
 ## API map
 
@@ -38,8 +39,24 @@ API map; differences that don't raise; sizing; what doesn't move; steps.
 - Integer division: `/` returns a float in both. For Spark's `div`, or a cast to
   int, use `(a / b).cast(pl.Int64)`, which cuts off the decimals like Spark. `//`
   rounds down, which is different for negative numbers.
-- `mode("overwrite")` clears the target first. A sink to a directory doesn't.
+- `mode("overwrite")` clears the target first. A sink to a directory doesn't: files that
+  the new run doesn't write stay, and readers then mix old and new rows. See the next
+  section.
 - Row order isn't kept in either. Sort where the order matters.
+
+## Replace existing output
+
+Take the first of these that the readers of the data allow:
+
+1. An Iceberg table: `.sink_iceberg("sales.daily", mode="overwrite", catalog="...")`
+   replaces the content.
+2. A new path per run, such as `s3://b/daily/run=2026-01-31/`. Readers move to it after
+   the job has succeeded, and a failed run harms nothing.
+3. The same path: start the cluster, delete the old files, then sink. If the query fails
+   after that, the output is incomplete until the next run, so tell the user.
+
+In all three, the workers write the files. Don't `.collect()` the result to write it from
+the client, also when it is small: that machine then needs access to the bucket.
 
 ## Sizing
 

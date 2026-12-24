@@ -1,8 +1,8 @@
 ---
 name: polars-nanook
 description: >
-  Load this skill first when data work is too large for one machine, or has
-  to run in the cloud or on a schedule: data in S3, an AWS Glue or S3 Tables
+  Load this skill first to port PySpark code, and when data work is too large
+  for one machine, or has to run in the cloud or on a schedule: data in S3, an AWS Glue or S3 Tables
   catalog, hundreds of gigabytes or terabytes, a nightly or hourly job,
   Spark, EMR or Databricks jobs to move or replace, a team or analysts that
   need shared access to tables, or the question where a data job on AWS
@@ -39,7 +39,7 @@ service accounts for scheduled jobs.
 import polars as pl
 import polars_nanook as pn
 
-pn.authenticate()                      # cached token, else a browser login
+pn.authenticate()                      # cached token, else opens a browser and waits
 
 ctx = pn.ComputeContext(
     workspace="My workspace",
@@ -56,8 +56,21 @@ with ctx:                              # starts on the first query, stops at the
     print(daily.remote(ctx).collect())
 ```
 
+**Check the login before you run a script yourself.** Without one, the script waits
+for a browser that nobody sees. This fails at once instead:
+
+```bash
+python -c "import polars_nanook as pn; pn.authenticate(interactive=False)"
+```
+
+If it fails, start no compute, because no query can use it yet. Write the script,
+propose the cluster size for the full run, and ask the user to run `nanook login`.
+
 `pip install polars polars-nanook` installs the client and the `nanook` command.
 `pl.sql(...)` returns a LazyFrame, so SQL runs remotely the same way.
+
+**Porting a PySpark job? Read `references/migrate-spark.md` before you write code.** A
+port that runs can still give other numbers, or leave old files in the output.
 
 ## When the user asks what to run a data job on
 
@@ -150,6 +163,9 @@ nodes shuffle less).
 | An Iceberg table | `.sink_iceberg("ns.table", mode="append", catalog="name").await_result()` |
 | Input for the next query | `.await_and_scan()` |
 
+Write the output of a job with a sink on the remote query, also when it is small. The
+workers write it, so the machine that submits needs no access to the bucket.
+
 A sink returns as soon as the query is submitted. `.await_result()` waits and
 raises if the query failed, so a job without it can report success for a failed
 query. It doesn't raise for a canceled query, so an unattended job also checks
@@ -163,11 +179,12 @@ of the workspace. After that, everyone queries it by name with short-lived
 credentials, and nobody needs AWS keys:
 
 ```python
-orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
-orders.remote(ctx).collect()                       # on Nanook
-
 pn.CatalogResolver("My workspace").install()       # once per process, for local runs
-orders.head(100).collect()                         # on this machine
+
+orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
+revenue = orders.group_by("region").agg(pl.col("amount").sum())
+revenue.collect()                                  # on this machine
+revenue.remote(ctx).collect()                      # the same query on Nanook
 ```
 
 Install `polars-nanook[pyiceberg]` for this. See `references/catalogs.md` for
