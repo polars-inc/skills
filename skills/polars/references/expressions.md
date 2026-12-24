@@ -19,7 +19,7 @@ guessing**.
 **Prefer `polars-mcp`** when it is installed in the project environment
 (`polars_search_api("keyword")` / `polars_get_docstring("Expr.str.contains")`).
 **Fall back to `WebFetch`** when it isn't: fetch
-`https://docs.pola.rs/api/python/stable/reference/expressions/<slug>.html`
+`https://docs.polars.io/api/python/stable/reference/expressions/<slug>.html`
 (use `stable`) and ask for every method in the
 namespace with its current signature and a one-line description.
 

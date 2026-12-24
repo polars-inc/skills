@@ -1,15 +1,13 @@
-# SQL Interface
+# SQL in Python
 
 Polars runs SQL on the same lazy engine as expressions: a query compiles to
 the same optimized plan, so it is as fast as the equivalent expression chain,
-streams and spills the same way, and runs on Polars Nanook unchanged. Use SQL
-when the user writes or asks for SQL, or when porting SQL queries; otherwise
-write expressions.
+streams and spills the same way, and runs on Polars Nanook unchanged.
 
 ## Contents
 
 Entry points; parameters; mixing SQL and expressions; writing results;
-dialect notes; newer SQL features; querying databases; SQL reference map.
+Iceberg catalogs; dialect notes; newer SQL features; querying databases; SQL reference map.
 
 ## Entry points
 
@@ -24,7 +22,7 @@ customers = pl.scan_csv("customers.csv")
 pl.sql("""
     SELECT c.region, SUM(o.revenue) AS revenue
     FROM orders o JOIN customers c USING (customer_id)
-    WHERE o.year = 2024
+    WHERE o.year = 2026
     GROUP BY c.region
     ORDER BY revenue DESC
 """).collect()
@@ -66,7 +64,7 @@ that is simpler, and the whole chain still optimizes as one plan.
 ## Writing results and large data
 
 SQL results stream and spill like any lazy query
-(`references/memory.md`). For results larger than memory, sink instead of
+(memory limits are in the `polars` skill). For results larger than memory, sink instead of
 collecting:
 
 ```python
@@ -77,7 +75,7 @@ On Polars >= 2.2, SQL can write files itself with `COPY`. The statement is
 lazy: nothing is written until `.collect()`, which returns an empty frame.
 
 ```python
-ctx.execute("COPY (SELECT * FROM orders WHERE year = 2024) TO 'y2024.parquet'").collect()
+ctx.execute("COPY (SELECT * FROM orders WHERE year = 2026) TO 'y2026.parquet'").collect()
 ctx.execute("COPY orders FROM 'more_orders.csv' (HEADER true)").collect()
 ```
 
@@ -87,14 +85,42 @@ built at runtime, call `.sink_parquet(path)` on the query instead. `SQLContext(a
 blocks file access when the SQL comes from untrusted users.
 
 `CREATE TABLE t AS SELECT ...`, `INSERT`, `UPDATE`, `DELETE` and
-`CREATE VIEW` change only the tables registered in the `SQLContext`. They
-never change the source frames or files.
+`CREATE VIEW` on a table that you registered change only the copy in the
+`SQLContext`, never the source frames or files. On a table in an attached Iceberg
+catalog (next section) they change the real table.
+
+## Iceberg catalogs (Polars >= 2.2)
+
+Needs `pyiceberg`. The argument is unstable, so expect a warning.
+
+```python
+from pyiceberg.catalog import load_catalog
+
+ctx = pl.SQLContext()
+ctx.register_catalog("lake", load_catalog("glue", type="glue"))
+ctx.execute("SELECT * FROM lake.sales.orders LIMIT 5").collect()
+ctx.execute("SELECT snapshot_id, operation FROM lake.sales.orders$snapshots").collect()
+ctx.execute("""
+    MERGE INTO lake.sales.orders t
+    USING updates s ON t.order_id = s.order_id
+    WHEN MATCHED THEN UPDATE SET amount = s.amount
+    WHEN NOT MATCHED THEN INSERT (order_id, region, amount)
+        VALUES (s.order_id, s.region, s.amount)
+""").collect()                 # `updates` is a frame registered in ctx
+```
+
+- `INSERT *` in a `MERGE` isn't supported: list the columns.
+- Time travel: `FOR VERSION AS OF <snapshot_id>` and
+  `FOR TIMESTAMP AS OF '2026-01-31'` after the table name.
+- Maintenance: `CALL lake.system.rewrite_data_files('sales.orders')`.
+- Every write statement runs when you call `.collect()`, and each one is a new
+  snapshot, so an unwanted change can be read back with time travel.
 
 ## Dialect notes
 
 Polars SQL follows PostgreSQL, with a few differences. CTEs, joins,
-subqueries, window functions, `QUALIFY`, and set operations all work, and
-DuckDB's generated TPC-H and TPC-DS query sets run on Polars. Things to know:
+subqueries, window functions, `QUALIFY` and set operations all work, up to the
+TPC-H and TPC-DS query sets. Things to know:
 
 - Numeric literals without an exponent are typed as Decimal, as in
   PostgreSQL: an integer or Decimal column times `1.1` returns `Decimal`
@@ -166,11 +192,11 @@ pl.scan_database(
   `pl.read_database_uri(query, uri)`. Push the filters and columns into
   the query yourself, then call `.lazy()` on the result.
 
-Docs: `https://docs.pola.rs/api/python/stable/reference/api/polars.scan_database.html`.
+Docs: `https://docs.polars.io/api/python/stable/reference/api/polars.scan_database.html`.
 
 ## SQL reference map
 
-Fetch `https://docs.pola.rs/api/python/stable/reference/sql/<slug>`:
+Fetch `https://docs.polars.io/api/python/stable/reference/sql/<slug>`:
 
 | Need | Slug |
 |---|---|

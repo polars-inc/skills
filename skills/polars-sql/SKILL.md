@@ -1,0 +1,139 @@
+---
+name: polars-sql
+description: >
+  Run SQL on files and DataFrames with Polars, from the shell with the
+  `polars` command line tool or in Python with pl.sql. Use it when the user
+  asks for SQL or a quick query, preview, schema or row count of CSV, Parquet
+  or JSON files from the terminal, wants to convert or export a data file,
+  moves a query from a warehouse or another SQL dialect, reads or changes
+  Iceberg tables with SQL, reads a Delta table, or joins a database table with
+  local files. Not for tuning queries inside a database server or for schema
+  migrations.
+license: MIT
+metadata:
+  author: Polars
+  homepage: https://polars.io
+compatibility: The `polars` command comes from the polars-cli package (an AVX2
+  CPU on x86). SQL in Python requires Python 3.11+ and Polars 2.0+, some
+  statements 2.2+.
+---
+
+# Polars SQL
+
+Polars SQL runs on the same optimizer and streaming engine as Polars
+expressions: a statement and the equivalent expression chain compile to the same
+plan. Pick the way in by where you are.
+
+| Situation | Use |
+|---|---|
+| One question about files, a preview, a conversion, a shell script | the `polars` command |
+| Python code, results used further, mixing SQL and expressions | `pl.sql(...)` |
+| Delta, Iceberg, Excel or a database | Python: `pl.scan_delta`, `pl.scan_iceberg`, `pl.read_excel`, `pl.scan_database`, then `pl.sql` |
+| Data in S3 or a catalog, a scheduled or large job | the same `pl.sql(...)` with `.remote(ctx)` (skill `polars-nanook`) |
+
+## From the shell
+
+Check with `polars --version`. If it is missing, install the `polars-cli` package
+(`uv tool install polars-cli`, or `pip install polars-cli`). If you can't install
+anything but Python has Polars, use `pl.sql` as shown below. If `polars --help`
+doesn't list `--format`, the version is old: upgrade it.
+
+A file is a table: put its path in single quotes. Globs and `s3://`, `gs://`,
+`az://`, `https://` and `hf://` paths work too.
+
+```bash
+polars -c "DESCRIBE 'data/orders.parquet'"
+polars -c "SELECT * FROM 'data/orders-*.parquet' LIMIT 5"
+polars --format csv -c "
+  SELECT country, SUM(amount) AS revenue, COUNT(*) AS orders
+  FROM 'data/orders-*.parquet' WHERE status = 'paid'
+  GROUP BY country ORDER BY revenue DESC"
+polars -c "COPY (SELECT * FROM 'big.csv' WHERE year = 2026) TO 'y2026.parquet'"
+```
+
+- **Start with `DESCRIBE` and a `LIMIT 5`**, both in one call, separated by
+  `;`. Column names and formats are the usual reason a query fails.
+- **`--format csv` is the compact format for reading a full result.** The
+  default is a preview of 10 rows and 8 columns, and it can stop before an
+  error in a later row. Use `csv`, `ndjson` or `parquet` when the result must
+  be complete.
+- **Trust the exit code and the error.** Exit code 0 means that every statement
+  ran. An error points at the spot and often gives the fix ("use LENGTH
+  instead", the valid column names), so apply the hint and rerun.
+- **`--read-only` refuses statements that write files.** Use it when you only
+  explore, or when the SQL isn't yours.
+- **Options for a file** go in a function:
+  `read_csv('f.csv', separator => ';', null_values => 'N/A')`. An unknown option
+  returns the list of valid ones.
+- `polars --help` has the full reference with examples, and
+  `polars -c "SHOW FUNCTIONS LIKE '%date%'"` finds functions.
+
+**The command doesn't read Delta, Iceberg, Excel or databases.** Don't point it
+at the Parquet files inside a Delta or Iceberg table: they can hold rows that
+were deleted or replaced, so the answer looks right and is wrong. Use Python:
+
+```bash
+python -c "
+import polars as pl
+customers = pl.scan_delta('customers_delta')
+print(pl.sql('SELECT plan, COUNT(*) AS n FROM customers WHERE active GROUP BY plan').collect())"
+```
+
+## In Python
+
+```python
+import polars as pl
+
+orders = pl.scan_parquet("orders/*.parquet")
+customers = pl.scan_csv("customers.csv")
+
+top = pl.sql("""
+    SELECT c.region, SUM(o.revenue) AS revenue
+    FROM orders o JOIN customers c USING (customer_id)
+    WHERE o.year = 2026
+    GROUP BY c.region
+    ORDER BY revenue DESC
+""")                                              # a LazyFrame, nothing ran yet
+top.filter(pl.col("revenue") > 1_000).collect()   # go on with expressions
+```
+
+Frames are found by their Python variable name. `lf.sql("SELECT ... FROM self")`
+queries one frame, and `pl.SQLContext(orders=orders)` takes explicit names.
+Pass values from users as parameters (Polars 2.2+), never by formatting them
+into the text: `pl.sql("... WHERE region = :region", params={"region": region})`.
+`references/python-sql.md` has the rest: `COPY`, sinks, macros, `PIVOT`,
+databases, and a map of the SQL reference.
+
+## Moving a query from another system
+
+1. Keep the text. CTEs, window functions, `QUALIFY`, `ILIKE`, `FILTER`,
+   `GROUP BY ALL`, `PIVOT`, `LATERAL` and correlated subqueries work, so change
+   only what raises.
+2. Point the table names at the data: a file path, a registered frame, or a
+   catalog (`analytics.billing.invoices` becomes `'invoices.parquet'`).
+3. Run it. On an "unsupported function" error, follow the hint or look the name
+   up with `SHOW FUNCTIONS`.
+4. Compare row counts and totals with the old system. Four differences don't
+   raise: `1.1` is a decimal, `/` on integers returns a float,
+   `DATE_TRUNC` returns a timestamp, and rows come in no fixed order without
+   `ORDER BY`.
+
+## Iceberg tables in SQL
+
+With Polars 2.2+ and PyIceberg, attach a catalog and use `catalog.namespace.table`
+names:
+
+```python
+ctx = pl.SQLContext()
+ctx.register_catalog("lake", catalog)      # a PyIceberg catalog, or its name
+ctx.execute("SELECT region, SUM(amount) FROM lake.sales.orders GROUP BY region").collect()
+```
+
+`INSERT`, `UPDATE`, `DELETE`, `MERGE INTO`, `CREATE TABLE ... AS`,
+`ALTER TABLE`, time travel (`FOR VERSION AS OF`) and compaction
+(`CALL lake.system.rewrite_data_files('sales.orders')`) work on these tables.
+They change the real table for everyone, so show the user the statement and the
+number of rows it affects before you run it, unless they asked for exactly that
+change. On a frame that you registered yourself, the same statements only
+change the copy in the context. For catalogs that a workspace connects by name,
+without cloud keys on this machine, see `polars-nanook`.

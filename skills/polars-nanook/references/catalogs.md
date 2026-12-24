@@ -1,0 +1,101 @@
+# Iceberg catalogs
+
+With a catalog in the workspace, people and jobs name a table
+(`sales.orders`) instead of a path, and Polars Nanook hands out short-lived
+credentials. Nobody needs AWS keys, and access can be traced to a user in
+CloudTrail.
+
+## Contents
+
+Connect a catalog; query it remotely; query it from a laptop; SQL on a catalog;
+write; a catalog managed by Polars; problems.
+
+## Connect a catalog
+
+A workspace admin does this once, on the *Catalogs* page of the workspace:
+
+1. *Add catalog*, choose AWS Glue or S3 Tables, and give it a name. Queries pass
+   that name as `catalog=`.
+2. Enter the region and AWS account (Glue) or the table bucket ARN (S3 Tables).
+3. Create the role that the page describes, with CloudFormation or by hand in
+   IAM. It decides what the catalog's users can read and write. For read-only
+   use, leave the write actions out of its policy.
+4. *Check connection*. If the test fails, the page names what to fix.
+
+Every member of the workspace can then use the catalog, as far as its role
+allows. If your tools include `list_catalogs` and `get_catalog`, use them to find
+tables and columns. With `add_catalog` you can add a catalog for an admin who asks
+for it: the tool returns the two IAM policies that the role needs. Creating the
+role changes the user's AWS account, so give them the policies and the steps
+instead of doing it.
+
+## Query it remotely
+
+```python
+orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
+with ctx:
+    orders.filter(pl.col("day") >= pl.date(2026, 1, 1)).remote(ctx).collect()
+```
+
+The query carries only the name. The cluster resolves it with the role of the
+catalog.
+
+## Query it from a laptop
+
+```bash
+pip install 'polars-nanook[pyiceberg]'
+nanook login
+```
+
+```python
+import polars as pl
+import polars_nanook as pn
+
+pn.CatalogResolver("My workspace").install()       # once per Python process
+pl.scan_iceberg("sales.orders", catalog="lakehouse").head(100).collect()
+```
+
+The same line works remotely with `.remote(ctx)`, so people explore on their
+machine and send the big query to Nanook. The `pyiceberg` extra is needed on
+the client for remote queries too.
+
+Without the resolver, a local query looks the name up in PyIceberg's own
+configuration, which can point somewhere else or nowhere. One process resolves
+the catalogs of one workspace.
+
+## SQL on a catalog
+
+```python
+orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
+pl.sql("SELECT region, SUM(amount) AS revenue FROM orders GROUP BY region").remote(ctx).collect()
+```
+
+On this machine, `pl.SQLContext().register_catalog("lakehouse")` after installing
+the resolver gives `lakehouse.sales.orders` names in SQL, with `INSERT`,
+`UPDATE`, `DELETE`, `MERGE INTO` and time travel. See the `polars-sql` skill.
+
+## Write
+
+```python
+result.remote(ctx).sink_iceberg("sales.daily", mode="append", catalog="lakehouse").await_result()
+```
+
+`mode="append"` adds rows and `mode="overwrite"` replaces the table. A rerun of an
+append job writes the rows twice, so delete the day first or use `MERGE INTO`.
+Writing changes a table that others read: be sure that the user asked for it.
+
+## A catalog managed by Polars
+
+A workspace can also have a catalog that Polars Nanook hosts, for teams without
+Glue or S3 Tables. It is used by name like any other. If the *Catalogs* page or
+your tools don't offer it, connect Glue or S3 Tables instead.
+
+## Problems
+
+| Message | Cause |
+|---|---|
+| `catalog "x" is not connected to this workspace` | a wrong name, the wrong workspace, or a connection that wasn't tested |
+| `No module named 'pyiceberg'` | install `polars-nanook[pyiceberg]` on the client |
+| A warning that catalog names are unstable | expected: the argument can still change in Polars |
+
+Docs: <https://docs.nanook.polars.io/run/catalogs/>

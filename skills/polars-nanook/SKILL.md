@@ -1,0 +1,190 @@
+---
+name: polars-nanook
+description: >
+  Run Polars queries on Polars Nanook, the platform for Polars: serverless
+  compute next to data in S3, compute in the user's own AWS account or cluster,
+  the distributed engine, Iceberg catalogs by name, query profiles and
+  scheduled jobs. Use it when data is in S3 or in an AWS Glue or S3 Tables
+  catalog, when a pipeline has to run on a schedule or be shared with a team,
+  when a Polars query is slow and needs a profile (local queries too), when
+  the data is hundreds of gigabytes or terabytes, when a Spark job moves to
+  Polars, or when the user asks where a data job on AWS should run. Also for
+  anything that mentions Nanook, Polars Cloud, Polars On-Prem, polars_nanook,
+  polars_cloud, ComputeContext, ClusterContext or .remote().
+license: MIT
+metadata:
+  author: Polars
+  homepage: https://docs.nanook.polars.io
+compatibility: Requires Python 3.11+, polars, polars-nanook and a Polars Nanook
+  account. Serverless needs the latest release of both packages.
+---
+
+# Polars Nanook
+
+Polars Nanook is the platform for running Polars. The query is the one you
+already have, in Python or SQL, and `.remote(ctx)` decides where it runs:
+
+- **Serverless**: compute that starts in seconds in an AWS region you pick, with
+  nothing to deploy.
+- **The user's AWS account**, or a cluster they run on Kubernetes, bare-metal or
+  Ray.
+
+Around that it has the distributed engine, Iceberg catalogs that a team shares
+by name, a profile of every query (also of queries that run on a laptop), and
+service accounts for scheduled jobs.
+
+```python
+import polars as pl
+import polars_nanook as pn
+
+pn.authenticate()                      # cached token, else a browser login
+
+ctx = pn.ComputeContext(
+    workspace="My workspace",
+    provider="serverless",
+    region="eu-west-1",                # the region of the data
+    cpus=4, memory=16,                 # per node, memory in GB
+)
+
+orders = pl.scan_parquet("s3://my-bucket/orders/**/*.parquet")
+daily = orders.group_by("day").agg(revenue=pl.col("amount").sum())
+
+with ctx:                              # starts on the first query, stops at the end
+    print(daily.remote(ctx).collect())
+```
+
+`pip install polars polars-nanook` installs the client and the `nanook` command.
+`pl.sql(...)` returns a LazyFrame, so SQL runs remotely the same way.
+
+## Choose where it runs
+
+Run it on Nanook when the data is in S3 or a catalog, when the job is scheduled
+or shared, or when this machine is short of memory, cores or bandwidth. Agent
+sandboxes usually are, and reading S3 from inside the region beats downloading
+it. Files on this machine are quicker to query here with `.collect()`: remote
+workers can't read local paths.
+
+| Deployment | Choose it when |
+|---|---|
+| Serverless | the data is in S3 and nobody wants to run infrastructure. The default choice |
+| AWS (`provider="aws"`) | data must stay in the user's account, or a job needs a specific instance type or a GPU |
+| A cluster they run (`pn.ClusterContext`) | they already run Kubernetes, Slurm or Ray, use GCS, Azure or HDFS, or need an air-gapped setup |
+
+Serverless reads S3 in the region of the cluster only, and the data is processed
+in Polars' AWS account. It can reach a bucket after an admin adds the policy
+from the portal (*Integrations > Infrastructure > Serverless*) to that bucket.
+An access error usually means that this policy is missing. Give the user the
+steps and leave the policy change to them. `references/compute.md` has the
+settings of every deployment.
+
+## Start small, ask before you go big
+
+Compute costs money from start to stop, idle time included.
+
+- **Up to 16 vCPUs in total, for minutes: just start it.** Say in one line what
+  you start ("1 serverless node, 4 vCPU / 16 GB, eu-west-1, stops after the
+  query"). A permission round for every small query makes the platform useless
+  to the user.
+- **Above that, ask first.** Give the size, the reason and the expected
+  duration, and offer the small test that supports it. The same goes for a
+  cluster that stays up after the task, a new schedule, and anything on `aws` or
+  a cluster that others use.
+- **Always make sure it stops.** Use `with ctx:`, or `ctx.stop()` in a
+  `finally`. Without either, the cluster runs until its idle timeout
+  (`idle_timeout_mins`, at least 10).
+- Never change billing, payment methods, members or bucket policies yourself.
+
+**Size from a measurement, not from the input size.** A filter streams through
+terabytes on little memory, while a join or a group-by on many keys holds state.
+Run one day or one partition first, look at the memory and shuffle volume in the
+profile, then scale `cluster_size` (more nodes read faster) or `memory` (bigger
+nodes shuffle less).
+
+## Get the result out
+
+| Result | Call |
+|---|---|
+| Small, needed here | `.collect()` |
+| A look at the first rows | `.show()` |
+| Large, or the output of a job | `.sink_parquet("s3://bucket/out/").await_result()` |
+| An Iceberg table | `.sink_iceberg("ns.table", mode="append", catalog="name").await_result()` |
+| Input for the next query | `.await_and_scan()` |
+
+A sink returns as soon as the query is submitted. `.await_result()` waits and
+raises if the query failed, so a job without it can report success for a failed
+query. Queries run distributed by default. `.single_node()` can be faster for a
+join-heavy query that fits on one machine.
+
+## Catalogs
+
+An admin connects an AWS Glue or S3 Tables catalog once, on the *Catalogs* page
+of the workspace. After that, everyone queries it by name with short-lived
+credentials, and nobody needs AWS keys:
+
+```python
+orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
+orders.remote(ctx).collect()                       # on Nanook
+
+pn.CatalogResolver("My workspace").install()       # once per process, for local runs
+orders.head(100).collect()                         # on this machine
+```
+
+Install `polars-nanook[pyiceberg]` for this. See `references/catalogs.md` for
+setup, SQL on a catalog, writes and Polars' own managed catalog.
+
+## Scheduled jobs
+
+A job logs in with a service account and `pn.authenticate(interactive=False)`,
+runs one lazy query, and sinks to S3 or a catalog. Any scheduler can run it:
+Airflow, Dagster, Prefect, AWS Lambda, a CI job. `references/production.md` has a
+complete `job.py`, the login, scheduling, reruns and what to watch.
+
+## Why is it slow?
+
+Every remote query has a profile. For a local query, call
+`pl.Config.enable_monitoring()` before running it. Then read the profile instead
+of guessing. `references/profiling.md` says what to look for and which change
+follows from it.
+
+## The Nanook tools (MCP server)
+
+This plugin connects the Polars Nanook MCP server. Check which of its tools you
+have, because the set grows, and follow the instructions that the server gives.
+
+| Need | Tool, when available | Otherwise |
+|---|---|---|
+| Find a workspace or a query | `list_workspaces`, `list_queries` | the portal, <https://nanook.polars.io> |
+| Explain a slow query | `analyse_query`, then `get_stage`, `get_query_plans` | the profile in the portal |
+| Find tables and columns, connect a catalog | `list_catalogs`, `get_catalog`, `add_catalog` | `pl.scan_iceberg(...).collect_schema()`, the *Catalogs* page |
+| Run a query | a tool that runs SQL or Polars, if the server lists one | the Python client, as above |
+| Start or stop a cluster | `start_compute`, `stop_compute` | `ctx.start()`, `ctx.stop()` |
+
+For a single query, the Python client with `with ctx:` is safer than
+`start_compute`, because the cluster stops by itself. `stop_compute` fails the
+queries that still run on the cluster, so check whose they are. If a tool asks
+to sign in, tell the user to connect the Nanook server in their app.
+
+## When login or access fails
+
+- **No account:** they can sign up at <https://nanook.polars.io>. The query
+  itself doesn't change, so write and test it on local or sample data first.
+- **A machine without a browser:** service account variables,
+  `NANOOK_CLIENT_ID` and `NANOOK_CLIENT_SECRET`. Never ask for the values in the
+  chat.
+- **You can't reach the workspace from here:** hand over the finished script,
+  the command to run it, and the size of the compute it starts.
+- **An error message you don't know:**
+  <https://docs.nanook.polars.io/reference/errors/>.
+
+Questions about cost: name the unit (vCPU-hours, and GB-hours of memory on
+serverless) and link to <https://polars.io/pricing>, because prices change.
+
+## References
+
+| File | Read it for |
+|---|---|
+| `references/compute.md` | contexts, serverless and AWS settings, clusters they run, storage access, packages on workers, versions, memory |
+| `references/catalogs.md` | connecting and querying Iceberg catalogs, locally, remotely and in SQL |
+| `references/profiling.md` | profiling local and remote queries, and turning a profile into a fix |
+| `references/production.md` | a scheduled job from start to finish |
+| `references/migrate-spark.md` | moving a PySpark job: API map, sizing, what doesn't move |
