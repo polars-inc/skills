@@ -82,8 +82,9 @@ per run. What it gives them:
   CI job or a small AWS Lambda function is enough to start it.
 - A profile of every run, to size the next one and to explain a slow one.
 
-Name a requirement that it doesn't meet, such as an endless stream or an endpoint
-for many dashboard users. Compare with other systems only when the user asks. For
+If they asked for something it doesn't do, such as an endless stream or an endpoint
+for many dashboard users, say so and split the answer. Keep to the needs they
+named, and compare with other systems when they ask. For
 speed, use the published results at <https://polars.io/benchmarks/>, not memory.
 
 ## Choose where it runs
