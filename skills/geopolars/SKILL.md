@@ -11,7 +11,7 @@ description: >
 license: MIT
 metadata:
   author: Polars
-  homepage: https://docs.geo.polars.io
+  homepage: https://polars.io/posts/announcing-geopolars/
 compatibility: Requires Python 3.11+, Polars 2.0+ and the geopolars package.
 ---
 
@@ -116,4 +116,4 @@ missing operation, say so. Don't fake it with a formula.
 `references/recipes.md` has: reading and writing GeoParquet, WKT and WKB,
 bounding boxes for large data, distance to a polygon, checks for bad
 coordinates and invalid shapes, and running it on Polars Nanook.
-Docs: <https://docs.geo.polars.io>.
+Background: <https://polars.io/posts/announcing-geopolars/>.

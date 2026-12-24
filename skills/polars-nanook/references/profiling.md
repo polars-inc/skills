@@ -34,7 +34,8 @@ POLARS_QUERY_MONITORING=1 POLARS_QUERY_MONITORING_WORKSPACE="My workspace" pytho
 - `LazyFrame.profile()` no longer exists since Polars 2.0.
 
 Without an account, `lf.explain()` shows the optimized plan and
-`lf.show_graph(plan_stage="physical")` the operations that can't stream.
+`lf.show_graph(plan_stage="physical", raw_output=True)` the operations that can't
+stream (`references/memory.md` in the `polars` skill reads it).
 
 ## Read it with the tools
 

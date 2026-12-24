@@ -31,8 +31,13 @@ os.environ["POLARS_GEOPARQUET_READ"] = "1"
 os.environ["POLARS_GEOPARQUET_WRITE"] = "1.1"
 
 df.with_columns(geo.crs_to_projjson("p")).write_parquet("places.parquet")
-pl.scan_parquet("places.parquet")          # p is a geometry column again
+places = pl.scan_parquet("places.parquet")          # p is a geometry column again
+places = places.with_columns(pl.col("p").geo.to_crs("EPSG:4326"))
 ```
+
+The last line matters. A file describes its coordinate system in full instead of
+by its code, and comparing it with a column in `EPSG:4326` raises "different
+CRSs" until you convert it.
 
 Shapefiles and GeoJSON have no reader. Convert the file to GeoParquet or WKT
 with the tool that the user already has for it.

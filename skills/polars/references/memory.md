@@ -27,8 +27,9 @@ diagnosing out-of-memory; on a cluster.
   20%.
 - **The budget is where spilling starts, not a hard cap.** The process uses
   more than the budget: the interpreter, buffers in flight and the result
-  all sit on top of it (a 2000 MB budget measured 3081 MB peak RSS). To
-  keep a process under N GB, set the budget 10-20% below N. For a hard
+  all sit on top of it (with a 2000 MB budget, peaks between 2254 and
+  3576 MB were measured). To keep a process under a fixed limit, start with a budget
+  of half that limit and measure the peak. For a hard
   limit, add `POLARS_OOMKILL_THRESHOLD_MB` (Polars aborts the process) or
   run it in a cgroup with `MemoryMax` (the kernel kills it, and Polars
   reads the cgroup limit as total memory).
@@ -123,5 +124,5 @@ reduces memory more than any setting.
 
 Nanook workers spill the same way. Set the memory per worker with the
 deployment's memory limit, and fix out-of-memory with more partitions or
-workers. The `polars-nanook` skill has the order to try them in
-(`references/compute.md`, "Memory").
+workers. The section "Memory" in `compute.md` of the `polars-nanook` skill has the
+order to try them in.

@@ -20,7 +20,7 @@ API map; differences that don't raise; sizing; what doesn't move; steps.
 | `df.groupBy("a").agg(F.sum("x").alias("s"))` | `lf.group_by("a").agg(s=pl.col("x").sum())` |
 | `F.countDistinct("id")` | `pl.col("id").drop_nulls().n_unique()` |
 | `F.broadcast(small)` | nothing: the engine decides |
-| `F.to_date("ts")` | `pl.col("ts").dt.date()` |
+| `F.to_date("ts")` | `pl.col("ts").dt.date()`, or `.str.to_date()` when `ts` is text |
 | `F.sum("x").over(Window.partitionBy("a"))` | `pl.col("x").sum().over("a")` |
 | `F.sum("x").over(w.orderBy("d").rowsBetween(-6, 0))` | `pl.col("x").rolling_sum(7, min_samples=1).over("a", order_by="d")` |
 | `F.row_number().over(w)` | `pl.int_range(1, pl.len() + 1).over("a", order_by="d")` |
@@ -35,8 +35,9 @@ API map; differences that don't raise; sizing; what doesn't move; steps.
 - `rolling_sum(7)` gives null for the first 6 rows. `rowsBetween(-6, 0)` gives a
   partial sum, so pass `min_samples=1`.
 - Spark's `sum` over only nulls is null, and Polars' is 0.
-- Integer division: `/` returns a float in both. Use `//` where Spark had
-  `div` or a cast to int.
+- Integer division: `/` returns a float in both. For Spark's `div`, or a cast to
+  int, use `(a / b).cast(pl.Int64)`, which cuts off the decimals like Spark. `//`
+  rounds down, which is different for negative numbers.
 - `mode("overwrite")` clears the target first. A sink to a directory doesn't.
 - Row order isn't kept in either. Sort where the order matters.
 
