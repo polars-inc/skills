@@ -11,7 +11,7 @@ in the output, how broadcasting works, and the row count of the result.
 
 | Context | Purpose | Keeps other columns | Row count |
 |---|---|---|---|
-| `select()` | Project/transform columns | No | Same (or 1 for aggregates) |
+| `select()` | Project/transform columns | No | Same, 1 for aggregates, or the length of the expressions |
 | `with_columns()` | Add/replace columns | Yes | Same |
 | `filter()` | Subset rows | Yes | Fewer |
 | `group_by().agg()` | Aggregate per group | No | One per group |
@@ -176,15 +176,21 @@ Mapping strategies control how non-scalar window results map back:
   Requires the result to have the same length as the group.
 - `"join"`: the whole group result becomes a list, repeated on every row
   of the group.
-- `"explode"`: rows are emitted grouped together; faster, but row order
-  changes. Useful for top-n-per-group projections.
+- `"explode"`: rows are emitted grouped together, so their order changes. A plain
+  column next to it keeps the old order, and the values then belong to different
+  rows without an error. So give every column in the `select` the same `over`, the
+  key included:
 
 ```python
 lf.select(
-    pl.col("athlete").sort_by("rank")
+    pl.col("country", "athlete").sort_by("rank")
         .over("country", mapping_strategy="explode")
 )
 ```
+
+`"join"` and `"explode"` run in memory. For the top n per group,
+`group_by("country").agg(pl.col("athlete").sort_by("rank").head(3)).explode("athlete")`
+is simpler, and faster with many groups.
 
 ## sort()
 
@@ -243,8 +249,8 @@ Anti-patterns:
 
 ```python
 # filtering after expensive work
-lf.group_by("id").agg(...).filter(pl.col("year") == 2024)   # avoid
-lf.filter(pl.col("year") == 2024).group_by("id").agg(...)   # prefer
+lf.join(other, on="id").filter(pl.col("year") == 2024)      # avoid
+lf.filter(pl.col("year") == 2024).join(other, on="id")      # prefer
 
 # loop of contexts
 for c in cols: lf = lf.with_columns(pl.col(c) * 2)     # avoid

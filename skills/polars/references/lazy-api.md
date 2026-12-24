@@ -54,7 +54,7 @@ Handle dirty data at the scan so the rest of the query stays strict:
 lf = pl.scan_csv(
     "data.csv",
     null_values=["N/A", "NULL", ""],   # become real nulls, not strings
-    try_parse_dates=True,              # ISO-like strings -> temporal dtypes
+    try_parse_dates=True,              # date strings -> temporal dtypes; 02/01/2024 is 2 January
     infer_schema_length=10_000,        # sample more rows for dtype inference
     schema_overrides={"zipcode": pl.String},  # pin dtypes inference gets wrong
 )
@@ -64,17 +64,20 @@ If a numeric column still arrives as String, something non-numeric is in it:
 inspect with `lf.head(20).collect()`, then extend `null_values` or use
 `.cast(pl.Float64, strict=False)` deliberately.
 
-## Schema discovery without reading data
+## Schema discovery without running the query
 
 ```python
-lf.collect_schema()          # {name: dtype}, resolves the plan, no data read
+lf.collect_schema()          # {name: dtype}, resolves the plan
 lf.collect_schema().names()
 lf.head(5).collect()         # tiny peek at actual values
 ```
 
 Always run `collect_schema()` before executing a query: it validates the plan
-and gives the real column names and dtypes without reading data, which is the
-difference between one-shot success and a loop of `ColumnNotFoundError`.
+and gives the column names and dtypes, which is the difference between one-shot
+success and a loop of `ColumnNotFoundError`. It reads the footer of a Parquet file.
+For CSV and NDJSON the dtypes are a guess from the first 100 rows: a later value
+that doesn't fit raises when the query runs. Then raise `infer_schema_length` or pin
+the dtype with `schema_overrides`.
 
 ## Inspecting the plan
 
@@ -87,8 +90,8 @@ print(lf.explain(optimized=False))     # naive plan, for comparison
 
 In the optimized plan, look for the filter inside the scan node (predicate
 pushdown) and `PROJECT 2/47 COLUMNS` (projection pushdown). A predicate that
-did not push down usually depends on a computed column — filter on source
-columns where possible.
+did not push down usually depends on a sort, a window, or a cumulative or aggregated
+column: filter on source columns before those where possible.
 
 ## Executing
 
@@ -128,7 +131,10 @@ diagnosing out-of-memory errors, read `references/memory.md`.
 
 ## On Polars 1.x
 
-This skill targets Polars 2.0. On 1.x (check `pl.__version__`), adjust:
+This skill targets Polars 2. On 1.x (check `pl.__version__`), adjust:
+
+- `references/memory.md` doesn't apply: older versions spill little or not at all.
+  `approx_quantile` doesn't exist either.
 
 - Pass `engine="streaming"` to `collect()` and `pl.collect_all()`; 1.x runs
   on the in-memory engine by default.
@@ -136,7 +142,7 @@ This skill targets Polars 2.0. On 1.x (check `pl.__version__`), adjust:
   becomes `cut(breaks, labels=...)`, and
   `bin_quantiles(n, labels=..., right_closed=True)` becomes
   `qcut(n, labels=...)`.
-- Pass `empty_as_null=False` to `explode()`: same result (empty lists produce
+- From 1.36, pass `empty_as_null=False` to `explode()`: same result (empty lists produce
   no rows) without a deprecation warning.
 - In SQL, numeric literals are `Float64` (`price * 1.1` is `Float64`), and
   errors raise when the query is built rather than at `collect()`.

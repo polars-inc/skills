@@ -44,7 +44,7 @@ Before writing any code:
 pandas `pd.to_datetime(col)` infers formats. In Polars, `str.to_datetime()` infers ISO-like formats such as `2018-01-01T00:00:00`. For everything else pass the format, because two cases differ from pandas:
 
 - `01/02/2018` is 1 February in Polars and 2 January in pandas, and nothing raises. Write `str.to_datetime("%m/%d/%Y")`.
-- Strings with `Z` or an offset raise without a format. With `"%Y-%m-%dT%H:%M:%S%z"` the result is in UTC.
+- Strings with `Z` or an offset raise without a time zone. Write `str.to_datetime(time_zone="UTC")`, which converts them to UTC.
 
 | Wrong | Correct | Notes |
 |-------|---------|-------|
