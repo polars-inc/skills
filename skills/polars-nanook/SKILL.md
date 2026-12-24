@@ -197,7 +197,8 @@ have, because the set grows, and follow the instructions that the server gives.
 | Start or stop a cluster | `start_compute`, `stop_compute` | `ctx.start()`, `ctx.stop()` |
 
 For a single query, the Python client with `with ctx:` is safer than
-`start_compute`, because the cluster stops by itself. `stop_compute` fails the
+`start_compute`: the cluster stops by itself, and you choose the provider and the
+region, which the tool doesn't take. `stop_compute` fails the
 queries that still run on the cluster, so check whose they are. If a tool asks
 to sign in, tell the user to connect the Nanook server in their app.
 

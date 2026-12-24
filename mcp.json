@@ -8,9 +8,9 @@
         "com.openai": {
           "auth": {
             "type": "oauth",
-            "authorizationUrl": "https://auth.prd.nanook.pola.rs/realms/Polars/protocol/openid-connect/auth",
-            "tokenUrl": "https://auth.prd.nanook.pola.rs/realms/Polars/protocol/openid-connect/token",
-            "registrationUrl": "https://auth.prd.nanook.pola.rs/realms/Polars/clients-registrations/openid-connect",
+            "authorizationUrl": "https://auth.prd.nanook.polars.io/realms/Polars/protocol/openid-connect/auth",
+            "tokenUrl": "https://auth.prd.nanook.polars.io/realms/Polars/protocol/openid-connect/token",
+            "registrationUrl": "https://auth.prd.nanook.polars.io/realms/Polars/clients-registrations/openid-connect",
             "client": { "mode": "dcr" }
           }
         }
