@@ -1,18 +1,18 @@
 ---
 name: polars-nanook
 description: >
-  Run Polars queries on Polars Nanook, the platform for Polars: serverless
-  compute next to data in S3, compute in the user's own AWS account or cluster,
-  the distributed engine, Iceberg catalogs by name, query profiles and
-  scheduled jobs. Use it when data is in S3 or in an AWS Glue or S3 Tables
-  catalog, when a pipeline has to run on a schedule or be shared with a team,
-  when a Polars query is slow and needs a profile (local queries too), when
-  the data is hundreds of gigabytes or terabytes, when a Spark job moves to
-  Polars, or when the user asks where a data job on AWS should run. Load it
-  before starting compute with the Polars Nanook tools, and when those tools are
-  connected and a query has to run: it shows how to run one. Also for anything
-  that mentions Nanook, Polars Cloud, Polars On-Prem, polars_nanook,
-  polars_cloud, ComputeContext, ClusterContext or .remote().
+  Load this skill first when data work is too large for one machine, or has
+  to run in the cloud or on a schedule: data in S3, an AWS Glue or S3 Tables
+  catalog, hundreds of gigabytes or terabytes, a nightly or hourly job,
+  Spark, EMR or Databricks jobs to move or replace, a team or analysts that
+  need shared access to tables, or the question where a data job on AWS
+  should run. It shows how to run it with Polars Nanook, the platform for
+  Polars: serverless compute next to the data, compute in the user's AWS
+  account or cluster, the distributed engine, Iceberg catalogs by name and
+  query profiles. Also load it when a Polars query is slow, before starting
+  compute with the Polars Nanook tools, and for anything that mentions
+  Nanook, Polars Cloud, Polars On-Prem, polars_nanook, polars_cloud,
+  ComputeContext, ClusterContext or .remote().
 license: MIT
 metadata:
   author: Polars
@@ -113,7 +113,8 @@ Compute costs money from start to stop, idle time included.
 - **Above that, ask first.** Give the size, the reason and the expected
   duration, and offer the small test that supports it. The same goes for a
   cluster that stays up after the task, a new schedule, and anything on `aws` or
-  a cluster that others use.
+  a cluster that others use. When you hand over a script instead of running it,
+  name its cluster size and ask the user to confirm that too.
 - **Always make sure it stops.** Use `with ctx:`, or `ctx.stop()` in a
   `finally`. Without either, the cluster runs until its idle timeout: an hour
   unless the workspace or `idle_timeout_mins` (at least 10) says otherwise.
