@@ -193,14 +193,15 @@ have, because the set grows, and follow the instructions that the server gives.
 | Find a workspace or a query | `list_workspaces`, `list_queries` | the portal, <https://nanook.polars.io> |
 | Explain a slow query | `analyse_query`, then `get_stage`, `get_query_plans` | the profile in the portal |
 | Find tables and columns, connect a catalog | `list_catalogs`, `get_catalog`, `add_catalog` | `pl.scan_iceberg(...).collect_schema()`, the *Catalogs* page |
-| Run a query | a tool that runs SQL or Polars, if the server lists one | the Python client, as above |
+| Run a query | the query tool of the server, once it lists one | the Python client, as above |
 | Start or stop a cluster | `start_compute`, `stop_compute` | `ctx.start()`, `ctx.stop()` |
 
-For a single query, the Python client with `with ctx:` is safer than
-`start_compute`: the cluster stops by itself, and you choose the provider and the
-region, which the tool doesn't take. `stop_compute` fails the
-queries that still run on the cluster, so check whose they are. If a tool asks
-to sign in, tell the user to connect the Nanook server in their app.
+Give `start_compute` only what the user said, and pass on the question that it may
+ask back. The cluster stays up after your query, until it has been idle for a while
+or you stop it. So for one job the Python client with `with ctx:` is safer.
+`stop_compute` fails the queries that still run on the cluster, so check whose they
+are. If a tool asks to sign in, tell the user to connect the Nanook server in their
+app.
 
 ## When login or access fails
 
