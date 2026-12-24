@@ -29,7 +29,8 @@ POLARS_QUERY_MONITORING=1 POLARS_QUERY_MONITORING_WORKSPACE="My workspace" pytho
   operator to the workspace. The plan holds column names, file paths and the
   values in filters, and all members of the workspace can see it. Say so before
   you turn it on for sensitive queries.
-- It needs `polars-nanook` and a login (`nanook login`).
+- It needs `polars-nanook` and a login. Run `nanook login` first, or set the
+  variables of a service account: without either, it opens a browser and waits.
 - Monitored queries run on the streaming engine.
 - `LazyFrame.profile()` no longer exists since Polars 2.0.
 
@@ -52,7 +53,8 @@ wall time. Compare operators with each other, not with the clock.
 
 | In the profile | Meaning | Change |
 |---|---|---|
-| A scan reads all columns, or has no predicate | the filter can't reach the file | filter on a raw column, before joins. A cast, a parse or `map_elements` around the column blocks it: compare the stored value (`pl.col("event_day") >= "2026-12-01"`) |
+| A scan reads all columns, or has no predicate | the filter can't reach the file | filter on a raw column, before joins |
+| A scan has a predicate, and still reads all rows | a cast, a parse or `map_elements` around the column stops Polars from skipping row groups | compare the stored value in its own type: `pl.col("event_day") >= date(2026, 12, 1)` for a date, `>= "2026-12-01"` for text |
 | A join with far more rows in than out | rows are thrown away after the expensive part | filter, select or aggregate both sides before the join. Use `how="semi"` if the other side only filters |
 | Large shuffles before a join or group-by | the data moves between workers | send fewer columns and rows, aggregate first, use fewer and larger nodes, or `.single_node()` when it fits |
 | A scan takes the time, and I/O is near 100% | reading is the limit | compute in the region of the data, more nodes, Parquet instead of CSV, partitioned files |

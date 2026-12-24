@@ -39,7 +39,8 @@ anything but Python has Polars, use `pl.sql` as shown below. If `polars --help`
 doesn't list `--format`, the version is old: upgrade it.
 
 A file is a table: put its path in single quotes. Globs and `s3://`, `gs://`,
-`az://`, `https://` and `hf://` paths work too.
+`az://`, `https://` and `hf://` paths work too. JSON must have one object per line
+(`.ndjson`, `.jsonl`): read a JSON array with `pl.read_json` in Python.
 
 ```bash
 polars -c "DESCRIBE 'data/orders.parquet'"
@@ -61,7 +62,8 @@ polars -c "COPY (SELECT * FROM 'big.csv' WHERE year = 2026) TO 'y2026.parquet'"
   ran. An error points at the spot and often gives the fix ("use LENGTH
   instead", the valid column names), so apply the hint and rerun.
 - **`--read-only` refuses statements that write files.** Use it when you only
-  explore, or when the SQL isn't yours.
+  explore. For SQL from someone else it isn't enough: that can still read every file
+  that this user can read, so look at it first.
 - **Options for a file** go in a function:
   `read_csv('f.csv', separator => ';', null_values => 'N/A')`. An unknown option
   returns the list of valid ones.
@@ -113,15 +115,15 @@ databases, and a map of the SQL reference.
    catalog (`analytics.billing.invoices` becomes `'invoices.parquet'`).
 3. Run it. On an "unsupported function" error, follow the hint or look the name
    up with `SHOW FUNCTIONS`.
-4. Compare row counts and totals with the old system. Four differences don't
-   raise: `1.1` is a decimal, `/` on integers returns a float,
-   `DATE_TRUNC` returns a timestamp, and rows come in no fixed order without
-   `ORDER BY`.
+4. Compare row counts and totals with the old system. Some differences don't
+   raise: `1.1` is a decimal, `/` on integers returns a float and `1/0` is `inf`,
+   `CAST(2.7 AS INT)` cuts off to 2, `DATE_TRUNC` returns a timestamp, and rows
+   come in no fixed order without `ORDER BY`.
 
 ## Iceberg tables in SQL
 
 With Polars 2.2+ and PyIceberg, attach a catalog and use `catalog.namespace.table`
-names:
+names (2.1 can read them, but not change rows):
 
 ```python
 ctx = pl.SQLContext()
@@ -132,8 +134,9 @@ ctx.execute("SELECT region, SUM(amount) FROM lake.sales.orders GROUP BY region")
 `INSERT`, `UPDATE`, `DELETE`, `MERGE INTO`, `CREATE TABLE ... AS`,
 `ALTER TABLE`, time travel (`FOR VERSION AS OF`) and compaction
 (`CALL lake.system.rewrite_data_files('sales.orders')`) work on these tables.
-They change the real table for everyone, so show the user the statement and the
-number of rows it affects before you run it, unless they asked for exactly that
-change. On a frame that you registered yourself, the same statements only
-change the copy in the context. For catalogs that a workspace connects by name,
+They change the real table for everyone, and they run at `ctx.execute(...)`, before
+any `.collect()`. So first show the user the statement as text, with the number of
+rows from a `SELECT COUNT(*)`, unless they asked for exactly that change. On a frame
+that you registered yourself, `INSERT`, `UPDATE`, `DELETE` and `CREATE TABLE ... AS`
+only change the copy in the context, and the other statements raise. For catalogs that a workspace connects by name,
 without cloud keys on this machine, see `polars-nanook`.

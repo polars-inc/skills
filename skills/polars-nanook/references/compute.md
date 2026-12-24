@@ -40,8 +40,7 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 - Use the region of the data. The portal lists the available regions, and
   without `region` the workspace's default applies.
 - Nodes are ARM64 with at least 2 CPUs and 4 GB. Set `cpus` and `memory`
-  together. A context with neither, and no other setting, starts the
-  workspace's default manifest, or joins it when it already runs.
+  together: serverless has no default size, and a context without them raises.
 - `instance_type`, `storage`, GPUs, autoscaling and HDFS are for the other
   deployments.
 - Only the latest `polars` and `polars-nanook` releases are supported. Upgrade
@@ -67,7 +66,7 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
   instance type that meets both. Name an `instance_type` when production needs
   specific hardware. For heavy shuffles and spills, pick one with local NVMe
   storage, such as `m8id.*`.
-- A cluster needs about a minute to start.
+- A cluster takes longer to start than on serverless.
 - For compute that must not accept inbound connections, use
   `connection_mode="proxy"`. `.collect()` doesn't work in that mode, so sink.
 
@@ -76,12 +75,13 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 - The cluster starts on the first query. `ctx.start(wait=True)` starts it ahead.
 - `with ctx:` stops it when the block ends, also after an error. `ctx.stop()`
   stops it by hand. Otherwise it stops after `idle_timeout_mins` without queries.
-  The minimum is 10, and without a value the workspace's setting applies (60
-  unless an admin changed it).
+  The minimum is 10. Without a value the setting of the workspace applies: on AWS
+  60 unless an admin changed it, and on serverless a shorter one.
 - `ctx.register("etl-small")` saves the settings as a manifest.
   `pn.ComputeContext(workspace=..., name="etl-small")` starts it or reconnects
   to the running cluster, so several scripts can share one. Don't use `with` or
-  `stop()` on such a shared cluster: every query that still runs on it fails.
+  `stop()` on such a shared cluster: it ends every query that still runs on it.
+  Their Polars and Python versions must match the ones in the manifest.
 - `pn.ComputeContext.list("My workspace")` shows every cluster with its status.
   Use it, or `nanook compute list`, to check that nothing was left running.
   `pn.ComputeContext.connect(id)` reconnects to one.
@@ -104,7 +104,7 @@ res = q.remote(ctx).execute(blocking=False)                   # submit now, res.
 - `.execute()`, `.show()` and `.await_and_scan()` keep the result with the
   cluster, for a day on serverless and AWS.
 - `.remote(ctx).explain()` and `.show_graph()` show the distributed plan without
-  running it.
+  reading data. The cluster makes the plan, so the call starts one if none runs.
 
 ## Distributed or single node
 
@@ -168,8 +168,9 @@ On a cluster they run, the limit is `resources.limits.memory` (Helm),
 
 ## Old names
 
-Polars Cloud and Polars On-Prem are now Polars Nanook. Old names still work for
-now. Write the new ones.
+Polars Cloud and Polars On-Prem are now Polars Nanook. Write the new names. The old
+environment variables still work, but the old import and `pc` command only while the
+old `polars-cloud` package is installed.
 
 | Old | New |
 |---|---|

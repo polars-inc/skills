@@ -2,8 +2,8 @@
 
 With a catalog in the workspace, people and jobs name a table
 (`sales.orders`) instead of a path, and Polars Nanook hands out short-lived
-credentials. Nobody needs AWS keys, and access can be traced to a user in
-CloudTrail.
+credentials. Nobody needs AWS keys, and CloudTrail shows which user (for a local
+query) or which cluster (for a remote one) used the role.
 
 ## Contents
 
@@ -20,7 +20,7 @@ A workspace admin does this once, on the *Catalogs* page of the workspace:
 3. Create the role that the page describes, with CloudFormation or by hand in
    IAM. It decides what the catalog's users can read and write. For read-only
    use, leave the write actions out of its policy.
-4. *Check connection*. If the test fails, the page names what to fix.
+4. *Check connection*, or *Save and test* for a role made by hand. If the test fails, the page names what to fix.
 
 Every member of the workspace can then use the catalog, as far as its role
 allows. If your tools include `list_catalogs` and `get_catalog`, use them to find
@@ -81,13 +81,19 @@ result.remote(ctx).sink_iceberg("sales.daily", mode="append", catalog="lakehouse
 ```
 
 `mode="append"` adds rows and `mode="overwrite"` replaces the table. A rerun of an
-append job writes the rows twice, so delete the day first or use `MERGE INTO`.
+append job writes the rows twice, so delete the day first, with the SQL above. That
+`DELETE`, like `UPDATE` and `MERGE INTO`, runs on the machine that runs the script.
+Deleting a whole partition only drops files, while the other two read and rewrite
+them there: keep those for small changes.
+
+On serverless, start the cluster in the region of the catalog.
 Writing changes a table that others read: be sure that the user asked for it.
 
 ## A catalog managed by Polars
 
 A workspace can also have a catalog that Polars Nanook hosts, for teams without
-Glue or S3 Tables. It is used by name like any other. If the *Catalogs* page or
+Glue or S3 Tables. Use it by name in remote queries, on a cluster in its region: its
+tables can't be read from a laptop. If the *Catalogs* page or
 your tools don't offer it, connect Glue or S3 Tables instead.
 
 ## Problems
@@ -96,6 +102,5 @@ your tools don't offer it, connect Glue or S3 Tables instead.
 |---|---|
 | `catalog "x" is not connected to this workspace` | a wrong name, the wrong workspace, or a connection that wasn't tested |
 | `No module named 'pyiceberg'` | install `polars-nanook[pyiceberg]` on the client |
-| A warning that catalog names are unstable | expected: the argument can still change in Polars |
 
 Docs: <https://docs.nanook.polars.io/run/catalogs/>

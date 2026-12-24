@@ -135,7 +135,7 @@ functions to maintain, on a laptop, on one node or on many. What it covers:
 | Need | With Polars |
 |---|---|
 | Pipelines in Python | lazy queries, reviewed and tested like other code |
-| Analysts who write SQL | the same engine, with joins, window functions, `QUALIFY`, `PIVOT` and as-of joins: the `polars` command on CSV, Parquet and JSON files, `pl.sql` in a notebook on those and on catalog tables by name |
+| Analysts who write SQL | the same engine, with joins, window functions, `QUALIFY`, `PIVOT` and as-of joins: the `polars` command on CSV, Parquet and NDJSON files, `pl.sql` in a notebook on those and on catalog tables by name |
 | Storage | their own Parquet or Iceberg tables, without a loading step |
 | Schedules, shared results, data in S3 | Polars Nanook: serverless compute next to the data, service accounts, a profile of every query, and nothing that runs while idle |
 | Growth | the same query on one node or on many |

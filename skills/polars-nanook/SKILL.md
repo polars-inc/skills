@@ -77,7 +77,7 @@ per run. What it gives them:
   short script), on their laptop or with `.remote(ctx)`. That needs no second
   query service, and nobody handles AWS keys.
 - Control over where data is processed. When it has to stay in their own AWS
-  account, `provider="aws"` runs the same code there.
+  account, `provider="aws"` without a `region` runs the same query there.
 - A small footprint around it. The script only submits the query, so a scheduled
   CI job or a small AWS Lambda function is enough to start it.
 - A profile of every run, to size the next one and to explain a slow one.
@@ -115,20 +115,23 @@ Compute costs money from start to stop, idle time included.
 - **Up to 16 vCPUs in total, for minutes: just start it.** Say in one line what
   you start ("1 serverless node, 4 vCPU / 16 GB, eu-west-1, stops after the
   query"). A permission round for every small query makes the platform useless
-  to the user.
+  to the user. If the start is refused with "Organization limit reached", the plan
+  allows less serverless compute: use a smaller cluster.
 - **Above that, ask first.** Give the size, the reason and the expected
   duration, and offer the small test that supports it. The same goes for a
   cluster that stays up after the task, a new schedule, and anything on `aws` or
   a cluster that others use. When you hand over a script instead of running it,
   name its cluster size and ask the user to confirm that too.
 - **Always make sure it stops.** Use `with ctx:`, or `ctx.stop()` in a
-  `finally`. Without either, the cluster runs until its idle timeout: an hour
-  unless the workspace or `idle_timeout_mins` (at least 10) says otherwise.
+  `finally`. Without either, the cluster runs until its idle timeout: by default
+  an hour on AWS and less on serverless, unless the workspace or
+  `idle_timeout_mins` (at least 10) says otherwise. "Nothing to stop" means that
+  the code failed before the first query: look at the error above it.
 - **Only stop what you started.** A context with its own `cpus` and `memory` has its
   own cluster, so `with` is safe. A context that reconnects can hold other
-  people's queries, and stopping it fails them: one with `name=`, one without any
-  settings (the workspace default), or `ComputeContext.connect(id)`. Use those
-  without `with` and leave them to the idle timeout.
+  people's queries, and stopping it ends them: one with `name=`, or
+  `ComputeContext.connect(id)`. Use those without `with` and leave them to the idle
+  timeout.
 - Never change billing, payment methods, members or bucket policies yourself.
 
 **Size from a measurement, not from the input size.** A filter streams through
@@ -149,7 +152,8 @@ nodes shuffle less).
 
 A sink returns as soon as the query is submitted. `.await_result()` waits and
 raises if the query failed, so a job without it can report success for a failed
-query. Queries run distributed by default. `.single_node()` can be faster for a
+query. It doesn't raise for a canceled query, so an unattended job also checks
+`.status` (`references/production.md`). Queries run distributed by default. `.single_node()` can be faster for a
 join-heavy query that fits on one machine.
 
 ## Catalogs
@@ -216,7 +220,7 @@ app.
   <https://docs.nanook.polars.io/reference/errors/>.
 
 Questions about cost: name the unit (vCPU-hours, plus GiB-hours of memory on
-serverless) and link to <https://polars.io/pricing>, because prices change. On AWS,
+serverless) and link to <https://polars.io/pricing>, because prices change. Don't guess a price that isn't there. On AWS,
 the instances and storage are on the user's own AWS bill as well.
 
 ## References

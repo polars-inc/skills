@@ -20,7 +20,7 @@ API map; differences that don't raise; sizing; what doesn't move; steps.
 | `df.groupBy("a").agg(F.sum("x").alias("s"))` | `lf.group_by("a").agg(s=pl.col("x").sum())` |
 | `F.countDistinct("id")` | `pl.col("id").drop_nulls().n_unique()` |
 | `F.broadcast(small)` | nothing: the engine decides |
-| `F.to_date("ts")` | `pl.col("ts").dt.date()`, or `.str.to_date()` when `ts` is text |
+| `F.to_date("ts")` | `pl.col("ts").dt.date()`, or `.str.to_date()` when `ts` is text (with a time in it: `.str.to_datetime().dt.date()`) |
 | `F.sum("x").over(Window.partitionBy("a"))` | `pl.col("x").sum().over("a")` |
 | `F.sum("x").over(w.orderBy("d").rowsBetween(-6, 0))` | `pl.col("x").rolling_sum(7, min_samples=1).over("a", order_by="d")` |
 | `F.row_number().over(w)` | `pl.int_range(1, pl.len() + 1).over("a", order_by="d")` |

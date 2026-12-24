@@ -33,17 +33,20 @@ ctx = pn.ComputeContext(
     workspace="acme",
     provider="serverless",
     region="eu-west-1",                     # the region of the buckets
-    cpus=8,
-    memory=32,
+    cpus=4,
+    memory=16,
     cluster_size=2,                         # from a measured run
 )
 with ctx:                                   # stops the cluster, also after an error
-    result.remote(ctx).sink_parquet(f"s3://acme-marts/revenue/dt={day}/").await_result()
+    run = result.remote(ctx).sink_parquet(f"s3://acme-marts/revenue/dt={day}/").await_result()
+    if run.status != pn.QueryStatus.SUCCESS:
+        raise RuntimeError(f"the query ended as {run.status.name}")
 ```
 
 Three things make it safe to run unattended: the login can't hang, the cluster
-stops when the job fails, and `await_result()` raises, so the scheduler sees the
-failure.
+stops when the job fails, and the scheduler sees every failure. `await_result()`
+raises for a failed query. The check on `status` catches one that was canceled, for
+example because someone stopped the cluster.
 
 ## Login
 
@@ -68,8 +71,8 @@ the smallest runner is enough. Use what the team already has:
 Guides are at `https://docs.nanook.polars.io/<path>`.
 
 On Lambda, don't use `with ctx:`: the cluster would stop when the function
-returns. Set `idle_timeout_mins=10` instead, submit the sink without
-`await_result()`, and watch the result in the portal or with a second function.
+returns. Leave it to the idle timeout instead (on AWS, set `idle_timeout_mins=10`),
+submit the sink without `await_result()`, and watch the result in the portal or with a second function.
 Raise the function's timeout from the default of 3 seconds to a few minutes, so
 that the cluster has time to start.
 The packages are too large for a zip, so deploy a container image.
@@ -100,7 +103,8 @@ jobs:
 Write every run to its own partition (`dt=<day>/`) and take the day as an
 argument. Then a backfill is the same command with another date. A sink to a
 directory doesn't remove the files of an earlier run: clear the partition first,
-or write to an Iceberg table and replace the day with `MERGE INTO` or a delete.
+or write to an Iceberg table and delete the day before the append
+(`references/catalogs.md`).
 
 ## Checks before going live
 
