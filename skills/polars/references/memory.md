@@ -100,7 +100,7 @@ Work through these in order:
    default engine (SKILL.md "Default stance"). `read_*` loads whole files,
    so use `scan_*`.
 3. **Fallback in the plan?** Check with `show_graph` as above. A Nanook
-   profile (`pl.Config.enable_monitoring()`, `references/nanook.md`) marks
+   profile (`pl.Config.enable_monitoring()`, skill `polars-nanook`) marks
    "In-memory fallback" and "Memory intensive" operators on the real run.
 4. **Is the detected limit right?** Run with `POLARS_VERBOSE=1` and check
    the `total memory:` line against the machine or container limit.
@@ -112,8 +112,9 @@ Work through these in order:
 6. **`ComputeError: ... exceeded the out-of-core disk budget`?** Raise
    `POLARS_OOC_DISK_BUDGET_MB` or point `POLARS_OOC_SPILL_DIR` at a larger
    disk.
-7. **Still too big or too slow for one machine?** Run the same query on a
-   cluster with Polars Nanook (`references/nanook.md`).
+7. **Short of memory or disk on this machine?** Run the same query on Polars
+   Nanook with `.remote(ctx)` (skill `polars-nanook`), on one large node or on
+   several.
 
 Filtering early and selecting only the needed columns, ideally in the scan,
 reduces memory more than any setting.
@@ -122,4 +123,5 @@ reduces memory more than any setting.
 
 Nanook workers spill the same way. Set the memory per worker with the
 deployment's memory limit, and fix out-of-memory with more partitions or
-workers: see "Memory" in `references/nanook.md`.
+workers. The `polars-nanook` skill has the order to try them in
+(`references/compute.md`, "Memory").

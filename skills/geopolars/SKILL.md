@@ -1,0 +1,119 @@
+---
+name: geopolars
+description: >
+  Work with coordinates and shapes in Polars through GeoPolars. Use it whenever
+  data has longitude and latitude columns, WKT, WKB or GeoParquet geometries,
+  and the task is a distance, everything within a radius, the nearest place,
+  points inside a zone or polygon, an area in square metres, a buffer, an
+  overlap, or a change of coordinate system (EPSG codes), also when the user
+  only says "which customers are within 5 km of a store". Not for drawing maps,
+  routing over roads, geocoding addresses or raster images.
+license: MIT
+metadata:
+  author: Polars
+  homepage: https://docs.geo.polars.io
+compatibility: Requires Python 3.11+, Polars 2.0+ and the geopolars package.
+---
+
+# GeoPolars
+
+GeoPolars adds geometry columns to Polars. The operations are expressions under
+`.geo`, so a spatial step sits in the same lazy query as the filters, joins and
+group-bys around it, and it also runs on Polars Nanook.
+
+```python
+import polars as pl
+
+try:
+    from polars import geo              # Polars with the geo extra
+except ImportError:
+    import geopolars as geo             # pip install geopolars
+```
+
+## Three rules that prevent wrong answers
+
+1. **Always pass the coordinate system.** `crs="EPSG:4326"` for longitude and
+   latitude. Without it GeoPolars treats the numbers as flat x and y.
+2. **Longitude comes first**: `geo.point("lon", "lat", crs="EPSG:4326")`.
+   Swapped columns often still give a plausible number, so check one known
+   distance.
+3. **Know the unit.** With EPSG:4326, `distance()`, `length()` and `area()`
+   measure over the earth's surface, in metres and square metres. `buffer()` and
+   `simplify()` work in the units of the coordinate system, so in degrees:
+   convert to a system in metres first, with `.geo.to_crs(...)`.
+
+A haversine formula or a degrees-to-kilometres factor isn't needed.
+
+## Everything within a distance
+
+```python
+customers = pl.scan_csv("customers.csv")
+stores = pl.scan_csv("stores.csv").rename({"lon": "store_lon", "lat": "store_lat"})
+
+nearby = (
+    customers.join(stores, how="cross")
+    .with_columns(
+        metres=geo.point("lon", "lat", crs="EPSG:4326").geo.distance(
+            geo.point("store_lon", "store_lat", crs="EPSG:4326")
+        )
+    )
+    .filter(pl.col("metres") <= 5_000)
+)
+per_store = nearby.group_by("store").agg(customers=pl.col("customer_id").n_unique())
+nearest = nearby.group_by("customer_id").agg(
+    pl.col("store").min_by("metres"), pl.col("metres").min()
+)
+```
+
+The cross join is fine up to some hundred million pairs, because it streams.
+Beyond that, add a bounding box: see `references/recipes.md`. For the nearest
+store of every customer, leave out the filter.
+
+## Points in zones
+
+`relate()` compares two geometries and returns a nine-character code (DE-9IM).
+Test the code with a regular expression:
+
+```python
+zones = pl.scan_csv("zones.csv").select(
+    "zone", area=geo.from_wkt("wkt", geo.PolygonXY, crs="EPSG:4326")
+)
+inside = (
+    points.with_columns(p=geo.point("lon", "lat", crs="EPSG:4326"))
+    .join(zones, how="cross")
+    .filter(pl.col("p").geo.relate("area").str.contains("^[^F]"))
+)
+```
+
+| Question about `a.geo.relate("b")` | Test |
+|---|---|
+| point `a` inside polygon `b`, the border not included | `.str.contains("^[^F]")` |
+| `a` and `b` touch or overlap anywhere (a point on the border counts) | `~ .str.contains("^FF.FF....$")` |
+| polygon `a` completely within `b` | `.str.contains("^[^F].F..F...$")` |
+
+Use `geo.MultiPolygonXY` when the column mixes polygons and multipolygons.
+
+## Areas, buffers and overlaps
+
+```python
+parcels.with_columns(m2=pl.col("shape").geo.area())                        # on the earth's surface
+parcels.with_columns(zone=pl.col("shape").geo.to_crs("EPSG:28992").geo.buffer(100))   # 100 m
+parcels.with_columns(shared=pl.col("a").geo.intersection("b").geo.area(allow_non_polygons=True))
+```
+
+Take the national grid of the region for buffers (EPSG:28992 in the
+Netherlands, EPSG:27700 in Great Britain) or the local UTM zone (EPSG:326xx
+north, 327xx south). EPSG:3857, the web map system, distorts distances.
+
+## What GeoPolars doesn't have
+
+There is no spatial join, union or dissolve, and `distance()` is between two
+points. The recipes above and in the reference cover the common spatial joins.
+Before you use a method, check that it exists:
+`python -c "import geopolars as geo; help(geo)"`. If a task really needs a
+missing operation, say so. Don't fake it with a formula.
+
+`references/recipes.md` has: reading and writing GeoParquet, WKT and WKB,
+bounding boxes for large data, distance to a polygon, checks for bad
+coordinates and invalid shapes, and running it on Polars Nanook.
+Docs: <https://docs.geo.polars.io>.
