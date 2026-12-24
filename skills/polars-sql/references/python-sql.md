@@ -71,27 +71,31 @@ collecting:
 pl.sql("SELECT ... FROM orders").sink_parquet("out.parquet")
 ```
 
-On Polars >= 2.2, SQL can write files itself with `COPY`. The statement is
-lazy: nothing is written until `.collect()`, which returns an empty frame.
+On Polars >= 2.2, SQL can write files itself with `COPY ... TO`. The statement is
+lazy: nothing is written until `.collect()`, which returns an empty frame. It
+replaces an existing file without asking. `COPY ... FROM` adds the rows of a file to
+a registered table, right at `execute()`.
 
 ```python
 ctx.execute("COPY (SELECT * FROM orders WHERE year = 2026) TO 'y2026.parquet'").collect()
-ctx.execute("COPY orders FROM 'more_orders.csv' (HEADER true)").collect()
+ctx.execute("COPY orders FROM 'more_orders.csv' (HEADER true)")
 ```
 
 The format comes from `(FORMAT parquet|csv|ipc|ndjson)` or the file
 extension. The path must be a string literal, not a parameter; for a path
 built at runtime, call `.sink_parquet(path)` on the query instead. `SQLContext(allow_file_reads=False, allow_file_writes=False)`
-blocks file access when the SQL comes from untrusted users.
+blocks file access when the SQL comes from untrusted users. Don't attach a catalog
+to such a context: the flags don't cover its tables.
 
 `CREATE TABLE t AS SELECT ...`, `INSERT`, `UPDATE`, `DELETE` and
 `CREATE VIEW` on a table that you registered change only the copy in the
 `SQLContext`, never the source frames or files. On a table in an attached Iceberg
-catalog (next section) they change the real table.
+catalog (next section) they change the real table. A catalog can't hold views.
 
 ## Iceberg catalogs (Polars >= 2.2)
 
-Needs `pyiceberg`. The argument is unstable, so expect a warning.
+Needs `pyiceberg` (for Glue: `pip install 'pyiceberg[glue]'`). `register_catalog` is
+unstable, so it can change in a release.
 
 ```python
 from pyiceberg.catalog import load_catalog
@@ -106,15 +110,18 @@ ctx.execute("""
     WHEN MATCHED THEN UPDATE SET amount = s.amount
     WHEN NOT MATCHED THEN INSERT (order_id, region, amount)
         VALUES (s.order_id, s.region, s.amount)
-""").collect()                 # `updates` is a frame registered in ctx
+""")                           # runs now; `updates` is a frame registered in ctx
 ```
 
 - `INSERT *` in a `MERGE` isn't supported: list the columns.
 - Time travel: `FOR VERSION AS OF <snapshot_id>` and
   `FOR TIMESTAMP AS OF '2026-01-31'` after the table name.
 - Maintenance: `CALL lake.system.rewrite_data_files('sales.orders')`.
-- Every write statement runs when you call `.collect()`, and each one is a new
-  snapshot, so an unwanted change can be read back with time travel.
+- **A write runs at `ctx.execute(...)`, not at `.collect()`.** Nothing reports how
+  many rows changed, so count them first with a `SELECT`. `params=` doesn't work in
+  these statements.
+- Each change of rows is a new snapshot, so time travel can read the old rows back.
+  `DROP TABLE` can't be undone.
 
 ## Dialect notes
 
@@ -130,7 +137,9 @@ TPC-H and TPC-DS query sets. Things to know:
   integer division.
 - `DATE_TRUNC('month', d)` returns a `Datetime`, even for a `Date` column.
   Write `DATE_TRUNC('month', d)::DATE` when you want a `Date`.
-- `ASOF JOIN` takes `MATCH_CONDITION (t.ts >= q.ts)`, not `ON`.
+- `ASOF JOIN` takes the comparison of times in `MATCH_CONDITION (t.ts >= q.ts)`, and
+  the equal keys after it: `ON t.symbol = q.symbol`. Without the keys it matches rows
+  of different symbols.
 - Select aliases can be reused later in the same `SELECT`:
   `SELECT v * 2 AS d, d + 1 AS e`.
 - On "unsupported function", look the name up in the map below or run
@@ -138,17 +147,17 @@ TPC-H and TPC-DS query sets. Things to know:
 
 ## Newer SQL features
 
-Check `pl.__version__` before using these; each raises on older versions.
+Check `pl.__version__` before using these: older versions raise.
 
 - **2.1:** `DATE_TRUNC('month', ts)`, `WITH RECURSIVE`, `ASOF JOIN`,
-  `GENERATE_SERIES` / `RANGE` as table functions.
-- **2.2:** `params=`; `COPY`, `INSERT`, `UPDATE`, `DELETE`, `CREATE VIEW`,
-  `DESCRIBE`; `CREATE MACRO`; `PIVOT` / `UNPIVOT`; null-safe join keys with
-  `ON a.id IS NOT DISTINCT FROM b.id`; `INTERVAL` steps in
-  `GENERATE_SERIES`.
+  `GENERATE_SERIES` / `RANGE` as table functions, also with an `INTERVAL` step.
+- **2.2:** `params=`; `COPY`, `INSERT`, `UPDATE`, `CREATE VIEW`, `DESCRIBE <table>`,
+  `SHOW FUNCTIONS`; `CREATE MACRO`; `PIVOT` / `UNPIVOT`; `LATERAL`; a file path in
+  `FROM`; select aliases reused in the same `SELECT`; `allow_file_reads` and
+  `allow_file_writes`; fast null-safe joins on `a.id IS NOT DISTINCT FROM b.id`.
 
 ```sql
--- date spine for gap-filling (2.2: INTERVAL step)
+-- date spine for gap-filling; returns timestamps, so cast with d::DATE
 SELECT * FROM GENERATE_SERIES(DATE '2026-01-01', DATE '2026-03-31', INTERVAL '1 day') AS cal(d)
 
 -- wide table, one column per region (2.2); every column not named in
@@ -160,9 +169,10 @@ PIVOT (SUM(revenue) FOR region IN ('EU', 'US'))
 ## Querying databases
 
 `pl.scan_database` (Polars >= 2.2, unstable) returns a `LazyFrame` over a
-table or query in an external database. Selected columns, filters and a
-`head()` directly on the scan are pushed into the SQL sent to the database;
-`explain()` shows that SQL. Group-bys, joins and aggregations are **not**
+table or query in an external database. Selected columns, a `head()` and simple
+filters directly on the scan are pushed into the SQL sent to the database (a column
+against a fixed value, `is_in`, `is_null`, `is_between`); `explain()` shows that SQL.
+A filter on a calculation, such as `amount * 2 > 5`, runs in Polars. Group-bys, joins and aggregations are **not**
 pushed down: Polars fetches the filtered rows and aggregates them itself.
 
 ```python
@@ -186,8 +196,8 @@ pl.scan_database(
   `polars-database` plugin and the ADBC, ConnectorX and SQLAlchemy backends.
 - `connection` accepts a URI (`scheme+driver://` picks the driver), a
   SQLAlchemy engine, a live DB-API connection, or a zero-argument factory.
-- Bind values with `params=`. That needs a SQLAlchemy or DB-API connection: the
-  ADBC and ConnectorX drivers behind a URI don't take it.
+- Bind values with `params=`. That needs a SQLAlchemy or DB-API connection, or a URI
+  with `driver="sqlalchemy"`: the ADBC and ConnectorX drivers don't take it.
 - `pl.io.database.show_drivers()` lists the supported dialects.
 - On Polars < 2.2, use eager `pl.read_database(query, connection)` or
   `pl.read_database_uri(query, uri)`. Push the filters and columns into

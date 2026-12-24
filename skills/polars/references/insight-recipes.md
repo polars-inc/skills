@@ -132,7 +132,8 @@ broadcasts. The same trick works pre-aggregation with
 )
 ```
 
-`group_by_dynamic` requires a sorted time column. `every` accepts
+`group_by_dynamic` requires a sorted time column, so sort first: a lazy query doesn't
+check it, and unsorted input gives wrong windows without an error. `every` accepts
 durations like `"1d"`, `"1w"`, `"1mo"`, `"1q"`, `"1y"`; add `group_by=`
 for one series per category.
 
@@ -202,8 +203,8 @@ result.null_count()                # unexpected nulls from a join or cast?
 lf.select(pl.len()).collect()      # input row count for a gut check
 ```
 
-If a join produced more rows than the left input, the key was not unique
-on the right side. If an aggregate is null, the source column likely
-contained only nulls after filtering, or a cast with `strict=False`
-nulled unparsable values; check `lf.head().collect()` for dirty data and
+If a left or inner join produced more rows than the left input, the key was not
+unique on the right side. If a mean, median, min or max is null, or a sum is 0, the
+source column likely contained only nulls after filtering, or a cast with
+`strict=False` nulled unparsable values; check `lf.head().collect()` for dirty data and
 move cleaning into the scan (`null_values=[...]`).
