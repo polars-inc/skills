@@ -1,2 +1,4 @@
 *.zip
 .DS_Store
+# checkout of the separate evals repository
+/evals/
