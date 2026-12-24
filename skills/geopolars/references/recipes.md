@@ -3,7 +3,7 @@
 ## Contents
 
 Read and write; bad coordinates and invalid shapes; large point-in-polygon
-joins; large within-distance joins; distance to a polygon; useful methods;
+joins; large within-distance joins; distance to a shape; useful methods;
 running on Polars Nanook.
 
 All examples use `import polars as pl` and `geo` as in SKILL.md.
@@ -21,8 +21,9 @@ versions. To write to CSV or to show a geometry, turn it into text with
 `pl.col("p").geo.to_wkt().ext.storage()`, or into numbers with `.geo.x()` and
 `.geo.y()`.
 
-GeoParquet files are read and written by Polars itself, behind two environment
-variables. Set them before the scan or the write:
+GeoParquet files are read and written by Polars itself. The support is
+experimental, behind two environment variables. Set them before the scan or the
+write:
 
 ```python
 import os
@@ -39,8 +40,20 @@ The last line matters. A file describes its coordinate system in full instead of
 by its code, and comparing it with a column in `EPSG:4326` raises "different
 CRSs" until you convert it.
 
-Shapefiles and GeoJSON have no reader. Convert the file to GeoParquet or WKT
-with the tool that the user already has for it.
+GeoPandas and many other tools store the geometry as WKB. Such a column comes in as
+`Wkb`, so decode it first: `pl.col("geometry").geo.from_wkb(geo.MultiPolygonXY)`.
+
+GeoJSON and shapefiles have no reader in GeoPolars. GeoPandas reads them
+(`pip install geopandas`), and WKT carries the shapes over:
+
+```python
+import geopandas as gpd
+
+gdf = gpd.read_file("zones.geojson").to_crs("EPSG:4326")
+zones = pl.DataFrame(gdf.to_wkt()).with_columns(
+    area=geo.from_wkt("geometry", geo.MultiPolygonXY, crs="EPSG:4326")
+)
+```
 
 ## Bad coordinates and invalid shapes
 
@@ -106,16 +119,19 @@ nearby = (
 )
 ```
 
-## Distance to a polygon
+## Distance to a shape
 
-`distance()` works between points. For "within 200 m of a park", grow the park
-in a system in metres and test whether the point is in it:
+`distance()` works between points. For a line or a polygon, take the shortest line
+between the two and measure it, in a system in metres. It is 0 when the point is
+inside:
 
 ```python
-parks = parks.with_columns(near=pl.col("shape").geo.to_crs("EPSG:28992").geo.buffer(200))
+parks = parks.with_columns(shape=pl.col("shape").geo.to_crs("EPSG:28992"))
 points = points.with_columns(p=geo.point("lon", "lat", crs="EPSG:4326").geo.to_crs("EPSG:28992"))
-hits = points.join(parks, how="cross").filter(
-    ~pl.col("p").geo.relate("near").str.contains("^FF.FF....$")
+hits = (
+    points.join(parks, how="cross")
+    .with_columns(metres=pl.col("p").geo.shortest_line_between("shape").geo.length())
+    .filter(pl.col("metres") <= 200)
 )
 ```
 
@@ -123,10 +139,10 @@ hits = points.join(parks, how="cross").filter(
 
 | Need | Method on `.geo` |
 |---|---|
-| Measure | `distance`, `length`, `area` |
+| Measure | `distance`, `length`, `area`, `shortest_line_between` |
 | Position | `x`, `y`, `centroid`, `bounds` |
-| Change | `to_crs`, `buffer`, `simplify`, `intersection` |
-| Compare | `relate` |
+| Change | `to_crs`, `buffer`, `simplify`, `convex_hull`, `intersection`, `difference` |
+| Compare | `relate`, `is_topologically_equal` |
 | Check | `is_valid_ogc` |
 | Convert | `to_wkt`, `to_wkb` |
 
