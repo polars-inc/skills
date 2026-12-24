@@ -70,6 +70,8 @@ Guides are at `https://docs.nanook.polars.io/<path>`.
 On Lambda, don't use `with ctx:`: the cluster would stop when the function
 returns. Set `idle_timeout_mins=10` instead, submit the sink without
 `await_result()`, and watch the result in the portal or with a second function.
+Raise the function's timeout from the default of 3 seconds to a few minutes, so
+that the cluster has time to start.
 The packages are too large for a zip, so deploy a container image.
 
 A GitHub Actions example:

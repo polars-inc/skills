@@ -25,7 +25,9 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 ```
 
 - Arguments are keyword-only. `cpus` and `memory` (GB) are per node.
-  `cluster_size` is the number of nodes, 1 by default.
+  `cluster_size` is the number of nodes. Always pass it: on AWS a missing value
+  comes from the workspace defaults and can be larger than you announced. On
+  serverless it is 1.
 - Without `provider`, `NANOOK_DEFAULT_PROVIDER` applies, then the workspace's
   default. Pass it in scripts, so that they do the same everywhere.
 - `pn.set_compute_context(ctx)` sets a default, after which `lf.remote()` needs
@@ -34,12 +36,12 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 ## Serverless
 
 - On by default for every workspace. Starts in about a second from warm
-  machines, in 15 to 20 seconds from cold.
+  machines, in some 15 seconds from cold.
 - Use the region of the data. The portal lists the available regions, and
   without `region` the workspace's default applies.
 - Nodes are ARM64 with at least 2 CPUs and 4 GB. Set `cpus` and `memory`
   together. A context with neither, and no other setting, starts the
-  workspace's default manifest.
+  workspace's default manifest, or joins it when it already runs.
 - `instance_type`, `storage`, GPUs, autoscaling and HDFS are for the other
   deployments.
 - Only the latest `polars` and `polars-nanook` releases are supported. Upgrade
@@ -55,7 +57,7 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 - The query data passes through Polars' AWS account. Shuffle data is deleted
   when the query no longer needs it, and stored results after at most a day.
   Mention this when the data is sensitive.
-- Billed per vCPU-hour and GB-hour of memory, from start to stop.
+- Billed per vCPU-hour and GiB-hour of memory, from start to stop.
 
 ## AWS
 
@@ -73,11 +75,13 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 
 - The cluster starts on the first query. `ctx.start(wait=True)` starts it ahead.
 - `with ctx:` stops it when the block ends, also after an error. `ctx.stop()`
-  stops it by hand. Otherwise it stops after `idle_timeout_mins` without queries
-  (minimum 10).
+  stops it by hand. Otherwise it stops after `idle_timeout_mins` without queries.
+  The minimum is 10, and without a value the workspace's setting applies (60
+  unless an admin changed it).
 - `ctx.register("etl-small")` saves the settings as a manifest.
   `pn.ComputeContext(workspace=..., name="etl-small")` starts it or reconnects
-  to the running cluster, so several scripts can share one.
+  to the running cluster, so several scripts can share one. Don't use `with` or
+  `stop()` on such a shared cluster: every query that still runs on it fails.
 - `pn.ComputeContext.list("My workspace")` shows every cluster with its status.
   Use it, or `nanook compute list`, to check that nothing was left running.
   `pn.ComputeContext.connect(id)` reconnects to one.
@@ -124,8 +128,8 @@ q.remote(ctx).single_node().collect()
 ## Storage access
 
 Scans and sinks run on the workers, with the credentials of the workers.
-A path on the client raises `'file://' uri not supported as scan`: upload the
-file to object storage, or run that part locally.
+They can't read a path on the client: upload the file to object storage, or run
+that part locally.
 
 | Deployment | Access to data |
 |---|---|
@@ -145,8 +149,9 @@ sink uses another IAM role. Don't put access keys in the code.
   ARM64 wheel.
 - `polars-nanook` pins one `polars` version. Upgrade the two together.
 - With a `ClusterContext`, the client's Polars must match the cluster's release,
-  and Python must match to the patch version for Python functions. A mismatch
-  shows up as "deserialization failed".
+  and Python must match to the patch version. That also holds without Python
+  functions of your own, because scans of cloud storage carry a Python credential
+  provider. A mismatch shows up as "deserialization failed".
 
 ## Memory
 

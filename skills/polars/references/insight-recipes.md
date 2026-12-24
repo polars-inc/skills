@@ -62,8 +62,10 @@ an answer.
 )
 ```
 
-Per-group variant: `.shift(1).over("region")`, sorted by
-`("region", "month")` first. State the definition used in the answer.
+Per-group variant: `.shift(1).over("region", order_by="month")`. `shift` takes the
+previous row, so a month without data compares with the wrong one: check that
+every period is there. An unfinished last period always looks like a drop, so
+leave it out or say so. State the definition you used in the answer.
 
 ## "What share does each X have of the total?"
 
@@ -124,7 +126,7 @@ broadcasts. The same trick works pre-aggregation with
     .group_by_dynamic("ts", every="1w")
     .agg(
         pl.col("revenue").sum().alias("revenue"),
-        pl.col("order_id").n_unique().alias("orders"),
+        pl.col("order_id").drop_nulls().n_unique().alias("orders"),
     )
     .collect()
 )
@@ -174,7 +176,7 @@ counts how often it is true.
     lf.group_by("region")
     .agg(
         pl.len().alias("rows"),
-        pl.col("customer_id").n_unique().alias("customers"),
+        pl.col("customer_id").drop_nulls().n_unique().alias("customers"),
         pl.col("order_id").null_count().alias("missing_orders"),
     )
     .sort("region")
@@ -183,7 +185,8 @@ counts how often it is true.
 ```
 
 `pl.len()` counts rows including nulls; `.count()` counts non-null values of
-a column — pick deliberately.
+a column — pick deliberately. `n_unique()` counts null as one more value, so drop
+the nulls first, as SQL's `COUNT(DISTINCT x)` does.
 
 ---
 

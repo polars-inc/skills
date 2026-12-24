@@ -95,8 +95,8 @@ pl.col("d").str.to_date()
 # ISO datetimes like "2024-01-15T09:30:00"
 pl.col("d").str.to_datetime()
 
-# Custom format — pandas directives carry over, except %f (microseconds),
-# which becomes %.f in Polars (%.f parses ".123456" correctly)
+# Custom format — pandas directives carry over, except .%f (microseconds),
+# which becomes %.f in Polars, dot included (%.f parses ".123456")
 pl.col("d").str.to_datetime("%Y-%m-%d %H:%M:%S%.f")
 
 # Strings contain time but you want date precision: parse then truncate

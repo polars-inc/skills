@@ -123,7 +123,7 @@ pl.col("v").quantile(0.95)          # e.g. 0.95 = 95th percentile
 pl.len()                            # rows in group, nulls included
 pl.col("v").count()                 # non-null values
 pl.col("v").null_count()            # null values in group
-pl.col("v").n_unique()              # distinct values in group
+pl.col("v").n_unique()              # distinct values in group, null counts as one
 pl.col("v").first()                 # also: last(); current row order within group
 pl.col("v").implode()               # collect group values into a list
 ```

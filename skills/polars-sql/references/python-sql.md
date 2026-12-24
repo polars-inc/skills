@@ -186,7 +186,8 @@ pl.scan_database(
   `polars-database` plugin and the ADBC, ConnectorX and SQLAlchemy backends.
 - `connection` accepts a URI (`scheme+driver://` picks the driver), a
   SQLAlchemy engine, a live DB-API connection, or a zero-argument factory.
-- Bind values with `params=`.
+- Bind values with `params=`. That needs a SQLAlchemy or DB-API connection: the
+  ADBC and ConnectorX drivers behind a URI don't take it.
 - `pl.io.database.show_drivers()` lists the supported dialects.
 - On Polars < 2.2, use eager `pl.read_database(query, connection)` or
   `pl.read_database_uri(query, uri)`. Push the filters and columns into

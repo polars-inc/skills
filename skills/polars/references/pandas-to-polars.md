@@ -29,7 +29,7 @@ Before writing any code:
 | `(col >= a) & (col <= b)` | `col.is_between(a, b)` | for numeric ranges (closed) |
 | No rounding on monetary/financial aggregations | `.round(2)` on revenue, price, balance columns | |
 | `join_asof(..., tolerance=pl.duration(minutes=5))` | `join_asof(..., tolerance=timedelta(minutes=5))` | `tolerance` expects a Python `datetime.timedelta`, not a Polars duration expression |
-| `pd.cut(df["age"], bins=[0, 17, 24, 34, 44, 54, 120], labels=[...6...])` | `pl.col("age").bin_intervals([17, 24, 34, 44, 54], labels=[...6...], right_closed=True)` | `bin_intervals` takes only interior breakpoints: `n` breaks → `n+1` bins/labels, outer bounds implicit (pandas `bins=` includes both). `right_closed=True` matches pandas `(a, b]` bins. `pd.qcut(s, 4)` → `bin_quantiles(4, labels=[...], right_closed=True)` |
+| `pd.cut(df["age"], bins=[0, 17, 24, 34, 44, 54, 120], labels=[...6...])` | `pl.col("age").bin_intervals([17, 24, 34, 44, 54], labels=[...6...], right_closed=True)` | `bin_intervals` takes only interior breakpoints: `n` breaks → `n+1` bins/labels, outer bounds implicit (pandas `bins=` includes both). `right_closed=True` matches pandas `(a, b]` bins. Values outside the outer bounds become NaN in pandas but land in the first or last bin here: filter them out if they can occur. `pd.qcut(s, 4)` → `bin_quantiles(4, labels=[...], right_closed=True)` |
 | Translating a per-column loop: `for c in cols: df[c] = df[c] * 2` | `lf.with_columns(pl.col(cols) * 2)` | expression expansion — one expression covers the whole set; add `.name.suffix("_x")` to create new columns instead of replacing. Same for `df[cols].fillna(0)` → `pl.col(cols).fill_null(0)` |
 | `col.str.capitalize()` | `col.str.slice(0, 1).str.to_uppercase() + col.str.slice(1).str.to_lowercase()` | there is no `str.capitalize`. `str.to_titlecase()` is **not** a substitute — it upcases every word, so `"at_home"` becomes `"At_Home"`, not `"At_home"` |
 | `col.interpolate(limit=n)` | `col.interpolate()` — Polars has no `limit` | do not hand-roll the limit with a UDF; `forward_fill(limit=n)` *does* take one |
@@ -45,7 +45,7 @@ pandas `pd.to_datetime(col)` infers formats. The Polars equivalent is `str.to_da
 |-------|---------|-------|
 | `str.to_date()` on datetime-shaped strings | `str.to_datetime()` | `str.to_date()` raises `ComputeError` unless the strings are pure dates like `"2018-01-01"` |
 | `str.to_date()` to get day precision | `str.to_datetime().dt.truncate("1d")` (or `.dt.date()` for a `Date` dtype) | parse first, reduce precision second |
-| pandas `format="…%f"` carried over verbatim | translate `%f` → `%.f` | pandas `%f` is microseconds; chrono `%f` is nanoseconds — `%.f` parses `.123456` correctly. All other common directives carry over verbatim. |
+| pandas `format="…%f"` carried over verbatim | translate `.%f` → `%.f`, the dot included: `"%S.%f"` → `"%S%.f"` | pandas `%f` is microseconds; chrono `%f` is nanoseconds — `%.f` parses `.123456`, with its dot. All other common directives carry over verbatim. |
 
 ```python
 # pandas — strings like "2018-01-01T00:00:00"
@@ -76,7 +76,7 @@ Prefer the built-in `name` namespace over `rename()` with a lambda or dict compr
 | Add suffix to struct fields | manual struct manipulation | `pl.col("s").name.suffix_fields("_suffix")` |
 | Rename struct fields with function | manual struct manipulation | `pl.col("s").name.map_fields(fn)` |
 
-`name.prefix` / `name.suffix` / `name.to_lowercase` / `name.to_uppercase` are especially useful inside `.select()` or `.with_columns()` to bulk-rename without building a dict:
+`name.prefix` / `name.suffix` / `name.to_lowercase` / `name.to_uppercase` are especially useful inside `.select()` to bulk-rename without building a dict (in `.with_columns()` they add renamed copies):
 
 ```python
 # Instead of:
@@ -95,6 +95,7 @@ df.select(pl.all().name.prefix("raw_"))
 | `float(bool_series.sum()) / len(df)` | `bool_series.sum() / df.height` | Polars division already returns float; use `.height` not `len()` for row count |
 | `float(int_expr / int_expr)` | `int_expr / int_expr` | Polars strict typing: int ÷ int → float automatically, no `float()` cast needed |
 | `round(row['col'], n)` inside `iter_rows()` loop | `.agg(pl.col(...).mean().round(n))` then `row['col']` directly | Python `round()` raises `TypeError` on `None`; round inside the expression instead |
+| Assuming null keys behave as in pandas | `group_by(...)` after `.drop_nulls(key)`, `join(..., nulls_equal=True)` | pandas drops null keys in `groupby` and matches them in `merge`; Polars keeps them as a group and doesn't match them in joins |
 | Relying on row order after `merge` / `groupby` | `.sort(...)` at the end, or `join(..., maintain_order="left")` | pandas keeps the left order in a left merge and sorts `groupby` keys; Polars joins and group-bys return rows in no guaranteed order |
 
 ---
@@ -122,7 +123,7 @@ pd.crosstab(df["age_group"], df["activity_quartile"])
 Key details:
 - A lazy `pivot` needs `on_columns=`: the output columns, in order. When the values aren't known up front, get them with `lf.select(pl.col("activity_quartile").unique().sort()).collect().to_series()`.
 - Passing the **same column to `on` and `values`** works — no throwaway/sentinel column needed.
-- `aggregate_function="len"` produces **zeros** for empty cells, not nulls — no `.fill_null(0)` needed (unlike `"first"`, `"sum"`, etc.).
+- `aggregate_function="len"` produces **zeros** for empty cells, not nulls, and so does `"sum"` — no `.fill_null(0)` needed (unlike `"first"`, `"mean"`, etc.).
 - Pivot rows come back in no guaranteed order; `.sort()` on the index matches pandas.
 
 ---
@@ -132,7 +133,7 @@ Key details:
 | Scenario | Wrong | Correct |
 |----------|-------|---------|
 | SQL `WHERE key IN (SELECT ...)` / `EXISTS` | inner join + `.unique()` | `.join(subquery, on=key, how="semi")` |
-| SQL `NOT IN` / `NOT EXISTS` | left join + null filter | `.join(subquery, on=key, how="anti")` — 1.5× faster |
+| SQL `NOT EXISTS` | left join + null filter | `.join(subquery, on=key, how="anti")`. For `NOT IN`, drop null keys on both sides first; if the subquery holds a null, SQL's `NOT IN` returns no rows at all |
 | Multiple AND filter conditions | multiple chained `.filter()` calls | single `.filter(cond1 & cond2 & cond3)` or `.filter(cond1, cond2, cond3)` — positional args = AND |
 | Multiple OR filter conditions | | single `.filter(cond1 \| cond2)` |
 | Scalar threshold from a subquery | `.select(...).item()` → Python scalar | cross-join the subquery and compare column-to-column — stay lazy |
