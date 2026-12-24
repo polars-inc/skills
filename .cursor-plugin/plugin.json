@@ -1,26 +1,37 @@
 {
   "name": "polars",
   "displayName": "Polars",
-  "version": "0.4.1",
-  "description": "Official Polars skill: write fast, idiomatic lazy Polars in Python, answer data questions in one shot, run SQL, handle larger-than-memory data, run queries on Polars Nanook, and translate pandas to Polars.",
+  "version": "0.5.0",
+  "description": "Query, transform and analyze data with Polars: Python and SQL, the polars command line, geospatial data, and serverless or distributed runs, catalogs and query profiles on Polars Nanook.",
   "author": {
     "name": "Polars",
-    "url": "https://pola.rs"
+    "url": "https://polars.io"
   },
-  "homepage": "https://pola.rs",
+  "homepage": "https://polars.io",
   "repository": "https://github.com/polars-inc/skills",
   "license": "MIT",
   "keywords": [
     "polars",
-    "python",
-    "dataframes",
-    "lazyframe",
-    "data-processing",
-    "data-analysis",
-    "data-transformation",
-    "analytics",
     "sql",
-    "pandas"
+    "python",
+    "dataframe",
+    "data-analysis",
+    "analytics",
+    "parquet",
+    "csv",
+    "data-pipelines",
+    "etl",
+    "iceberg",
+    "lakehouse",
+    "s3",
+    "serverless",
+    "distributed",
+    "query-profiling",
+    "geospatial",
+    "pandas",
+    "spark"
   ],
-  "skills": "skills"
+  "skills": "skills",
+  "mcpServers": ".mcp.json",
+  "logo": "assets/icon.png"
 }

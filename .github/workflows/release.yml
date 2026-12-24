@@ -26,8 +26,11 @@ jobs:
         id: version
         run: echo "version=$(jq -r .version plugin.json)" >> "$GITHUB_OUTPUT"
 
-      - name: Build skill zip for claude.ai upload
-        run: cd skills && zip -r ../polars.zip polars
+      - name: Build the skill zips for claude.ai and the plugin zip
+        run: |
+          (cd skills && for skill in *; do zip -qr "../$skill.zip" "$skill"; done)
+          zip -qr polars-plugin.zip plugin.json mcp.json skills assets README.md LICENSE
+        shell: bash
 
       - name: Create release if tag is missing
         env:
@@ -37,6 +40,6 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; skipping."
           else
-            gh release create "$tag" polars.zip --title "$tag" --generate-notes --target "$GITHUB_SHA"
+            gh release create "$tag" *.zip --title "$tag" --generate-notes --target "$GITHUB_SHA"
           fi
         shell: bash
