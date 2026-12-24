@@ -80,6 +80,9 @@ the resolver gives `lakehouse.sales.orders` names in SQL, with `INSERT`,
 result.remote(ctx).sink_iceberg("sales.daily", mode="append", catalog="lakehouse").await_result()
 ```
 
+Cast `Categorical` and `Enum` columns to `pl.String` before the sink. Iceberg has no
+such type, and the query fails with "cannot convert".
+
 `mode="append"` adds rows and `mode="overwrite"` replaces the table. A rerun of an
 append job writes the rows twice, so delete the day first, with the SQL above. That
 `DELETE`, like `UPDATE` and `MERGE INTO`, runs on the machine that runs the script.
