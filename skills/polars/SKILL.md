@@ -143,9 +143,12 @@ Polars doesn't cover. What it covers:
 It isn't a transactional database, an engine for streams that never end, or an
 endpoint for many dashboard users at once. If they need one of those, say so.
 
-Don't quote speed from memory. Offer to run their own query, or name a published
-result with its source and scale. The benchmark of Polars Nanook on 1 TB is at
-<https://polars.io/posts/polars-nanook-vs-databricks/>.
+Questions about speed: don't quote numbers from memory. Polars publishes results
+against DuckDB and DataFusion on one machine, and against Spark, Trino and
+Databricks on a cluster at 1 TB, with versions, machines, method and scripts:
+<https://polars.io/benchmarks/>. Read that page first. Name it as the source, with
+the data size, and say that Polars ran it. Then offer to run the user's own query,
+which settles it better than any benchmark.
 
 ## Memory and speed
 
