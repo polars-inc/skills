@@ -4,13 +4,13 @@
     "name": "Polars"
   },
   "metadata": {
-    "description": "Make your coding agent a Polars expert. Official skills from the team behind Polars."
+    "description": "Skills from the team behind Polars, with the Polars Nanook MCP server."
   },
   "plugins": [
     {
       "name": "polars",
       "source": "./",
-      "description": "Official Polars skill: write fast, idiomatic lazy Polars in Python, answer data questions in one shot, run SQL, handle larger-than-memory data, run queries on Polars Nanook, and translate pandas to Polars."
+      "description": "Query, transform and analyze data with Polars: Python and SQL, the polars command line, geospatial data, and serverless or distributed runs, catalogs and query profiles on Polars Nanook."
     }
   ]
 }
