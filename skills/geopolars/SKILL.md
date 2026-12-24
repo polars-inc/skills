@@ -1,13 +1,14 @@
 ---
 name: geopolars
 description: >
-  Work with coordinates and shapes in Polars through GeoPolars. Use it whenever
-  data has longitude and latitude columns, WKT, WKB or GeoParquet geometries,
-  and the task is a distance, everything within a radius, the nearest place,
-  points inside a zone or polygon, an area in square metres, a buffer, an
-  overlap, or a change of coordinate system (EPSG codes), also when the user
-  only says "which customers are within 5 km of a store". Not for drawing maps,
-  routing over roads, geocoding addresses or raster images.
+  Load this skill first when data has coordinates or shapes: longitude and
+  latitude columns, GPS points, WKT, WKB, GeoJSON or GeoParquet geometries.
+  It covers distances, everything within a radius, the nearest place, points
+  inside a zone or polygon, areas in square metres or hectares, buffers,
+  overlaps, and changes of coordinate system (EPSG codes), also when the user
+  only says "which customers are within 5 km of a store". It shows how to do
+  this in Polars with GeoPolars. Not for drawing maps, routing over roads,
+  geocoding addresses or raster images.
 license: MIT
 metadata:
   author: Polars
