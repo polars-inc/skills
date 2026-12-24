@@ -12,7 +12,7 @@ description: >
 license: MIT
 metadata:
   author: Polars
-  homepage: https://polars.io/posts/announcing-geopolars/
+  homepage: https://docs.geo.polars.io/api/python/stable/reference/index.html
 compatibility: Requires Python 3.11+, Polars 2.0+ and the geopolars package.
 ---
 
@@ -34,7 +34,9 @@ except ImportError:
 ## Three rules that prevent wrong answers
 
 1. **Always pass the coordinate system.** `crs="EPSG:4326"` for longitude and
-   latitude. Without it GeoPolars treats the numbers as flat x and y.
+   latitude. Without it GeoPolars treats the numbers as flat x and y. Spell it the
+   same everywhere: two columns only combine when the text of their CRS is equal,
+   and `epsg:4326` isn't `EPSG:4326`.
 2. **Longitude comes first**: `geo.point("lon", "lat", crs="EPSG:4326")`.
    Swapped columns often still give a plausible number, so check one known
    distance.
@@ -104,17 +106,20 @@ parcels.with_columns(shared=pl.col("a").geo.intersection("b").geo.area(allow_non
 
 Take the national grid of the region for buffers (EPSG:28992 in the
 Netherlands, EPSG:27700 in Great Britain) or the local UTM zone (EPSG:326xx
-north, 327xx south). EPSG:3857, the web map system, distorts distances.
+north, 327xx south). EPSG:3857, the web map system, stretches distances: pass
+`distance_method="geodesic"` to `distance()` and `length()` there.
 
 ## What GeoPolars doesn't have
 
-There is no spatial join, union or dissolve, and `distance()` is between two
-points. The recipes above and in the reference cover the common spatial joins.
+There is no spatial join, union, dissolve or repair of invalid shapes, and no reader
+for GeoJSON or shapefiles. `distance()` is between two points. The recipes above and
+in the reference cover the common spatial joins, distances to a shape, and files
+from other tools.
 Before you use a method, check that it exists:
 `python -c "import geopolars as geo; help(geo)"`. If a task really needs a
 missing operation, say so. Don't fake it with a formula.
 
-`references/recipes.md` has: reading and writing GeoParquet, WKT and WKB,
-bounding boxes for large data, distance to a polygon, checks for bad
-coordinates and invalid shapes, and running it on Polars Nanook.
-Background: <https://polars.io/posts/announcing-geopolars/>.
+`references/recipes.md` has: reading and writing GeoParquet, WKT, WKB and GeoJSON,
+bounding boxes for large data, distance to a shape, checks for bad coordinates and
+invalid shapes, and running it on Polars Nanook. Every function is in the
+[API reference](https://docs.geo.polars.io/api/python/stable/reference/index.html).
