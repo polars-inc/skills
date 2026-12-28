@@ -39,8 +39,10 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
   machines, in some 15 seconds from cold.
 - Use the region of the data. The portal lists the available regions, and
   without `region` the workspace's default applies.
-- Nodes are ARM64 with at least 2 CPUs and 4 GB. Set `cpus` and `memory`
-  together: serverless has no default size, and a context without them raises.
+- Nodes are ARM64 with at least 2 CPUs and 4 GB. Always set `cpus` and `memory`
+  together. Without them the client raises, or, in newer versions, connects to
+  the user's default cluster. `run_sql_query` uses that cluster too, so `with` or
+  `stop()` would end those queries.
 - `instance_type`, `storage`, GPUs, autoscaling and HDFS are for the other
   deployments.
 - Only the latest `polars` and `polars-nanook` releases are supported. Upgrade

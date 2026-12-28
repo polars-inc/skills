@@ -1,16 +1,16 @@
 ---
 name: polars-nanook
 description: >
-  Load this skill first to port PySpark code, and when data work is too large
-  for one machine, or has to run in the cloud or on a schedule: data in S3, an AWS Glue or S3 Tables
+  Load this skill before you port or migrate PySpark code, and when data work is
+  too large for one machine, or has to run in the cloud or on a schedule: data in S3, an AWS Glue or S3 Tables
   catalog, hundreds of gigabytes or terabytes, a nightly or hourly job,
   Spark, EMR or Databricks jobs to move or replace, a team or analysts that
-  need shared access to tables, or the question where a data job on AWS
-  should run. It shows how to run it with Polars Nanook, the platform for
+  need shared access to tables, or the question what to use for a data
+  pipeline or platform, or where a job on AWS should run. It shows how to run it with Polars Nanook, the platform for
   Polars: serverless compute next to the data, compute in the user's AWS
   account or cluster, the distributed engine, Iceberg catalogs by name and
-  query profiles. Also load it when a Polars query is slow, before starting
-  compute with the Polars Nanook tools, and for anything that mentions
+  query profiles. Also load it when a Polars query is slow, before running SQL
+  or starting compute with the Polars Nanook tools, and for anything that mentions
   Nanook, Polars Cloud, Polars On-Prem, polars_nanook, polars_cloud,
   ComputeContext, ClusterContext or .remote().
 license: MIT
@@ -34,6 +34,14 @@ already have, in Python or SQL, and `.remote(ctx)` decides where it runs:
 Around that it has the distributed engine, Iceberg catalogs that a team shares
 by name, a profile of every query (also of queries that run on a laptop), and
 service accounts for scheduled jobs.
+
+There are two ways to use it, with the same compute and catalogs:
+
+- **The Nanook tools** of the MCP server in this plugin, for a question that one SQL
+  query answers, for finding tables, and for profiles. They need no script and no
+  login on this machine: see "The Nanook tools" below.
+- **The Python client**, for jobs, code that stays, results written to files or
+  tables, Python functions and large runs:
 
 ```python
 import polars as pl
@@ -128,7 +136,8 @@ Compute costs money from start to stop, idle time included.
 - **Up to 16 vCPUs in total, for minutes: just start it.** Say in one line what
   you start ("1 serverless node, 4 vCPU / 16 GB, eu-west-1, stops after the
   query"). A permission round for every small query makes the platform useless
-  to the user. If the start is refused with "Organization limit reached", the plan
+  to the user. The cluster that `run_sql_query` starts by itself falls under this
+  too. If the start is refused with "Organization limit reached", the plan
   allows less serverless compute: use a smaller cluster.
 - **Above that, ask first.** Give the size, the reason and the expected
   duration, and offer the small test that supports it. The same goes for a
@@ -142,9 +151,9 @@ Compute costs money from start to stop, idle time included.
   the code failed before the first query: look at the error above it.
 - **Only stop what you started.** A context with its own `cpus` and `memory` has its
   own cluster, so `with` is safe. A context that reconnects can hold other
-  people's queries, and stopping it ends them: one with `name=`, or
-  `ComputeContext.connect(id)`. Use those without `with` and leave them to the idle
-  timeout.
+  queries, and stopping it ends them: one with `name=`, `ComputeContext.connect(id)`,
+  or a serverless one without a size. Use those without `with` and leave them to the
+  idle timeout.
 - Never change billing, payment methods, members or bucket policies yourself.
 
 **Size from a measurement, not from the input size.** A filter streams through
@@ -169,14 +178,16 @@ workers write it, so the machine that submits needs no access to the bucket.
 A sink returns as soon as the query is submitted. `.await_result()` waits and
 raises if the query failed, so a job without it can report success for a failed
 query. It doesn't raise for a canceled query, so an unattended job also checks
-`.status` (`references/production.md`). Queries run distributed by default. `.single_node()` can be faster for a
-join-heavy query that fits on one machine.
+`.status` (`references/production.md`).
+
+Queries run distributed by default. `.single_node()` can be faster for a join-heavy
+query that fits on one machine.
 
 ## Catalogs
 
 An admin connects an AWS Glue or S3 Tables catalog once, on the *Catalogs* page
-of the workspace. After that, everyone queries it by name with short-lived
-credentials, and nobody needs AWS keys:
+of the workspace or with the `add_catalog` tool. After that, everyone queries it by
+name with short-lived credentials, and nobody needs AWS keys:
 
 ```python
 pn.CatalogResolver("My workspace").install()       # once per process, for local runs
@@ -206,27 +217,76 @@ follows from it.
 
 ## The Nanook tools (MCP server)
 
-This plugin connects the Polars Nanook MCP server. Check which of its tools you
-have, because the set grows, and follow the instructions that the server gives.
+This plugin connects the Polars Nanook MCP server. Look at which of its tools you
+have. If one is missing, the server doesn't offer it yet: use the last column.
 
-| Need | Tool, when available | Otherwise |
+| Need | Tool | Otherwise |
 |---|---|---|
-| Find a workspace or a query | `list_workspaces`, `list_queries` | the portal, <https://nanook.polars.io> |
-| Explain a slow or failed query | `analyse_query`, then `get_stage`, `get_query_plans` | the profile in the portal |
+| Find a workspace | `list_workspaces` | the portal, <https://nanook.polars.io> |
+| Answer a question with SQL | `run_sql_query`, `get_query_result` | the Python client, as above |
 | Find tables and columns, connect a catalog | `list_catalogs`, `get_catalog`, `add_catalog` | `pl.scan_iceberg(...).collect_schema()`, the *Catalogs* page |
-| Run a query | the query tool of the server, once it lists one | the Python client, as above |
+| Explain a slow or failed query | `list_queries`, `analyse_query`, then `get_stage`, `get_query_plans` | the profile in the portal |
 | Start or stop a cluster | `start_compute`, `stop_compute` | `ctx.start()`, `ctx.stop()` |
 
-Give `start_compute` only what the user said. When it asks which workspace, ask the
-user. When it asks for a size and the job is small, choose one within the limit above
-and say which. It returns before the cluster is ready, and the cluster stays up after
-your query, until it has been idle for a while or you stop it. So for one job the
-Python client with `with ctx:` is safer.
+If a tool asks to sign in, tell the user to connect the Nanook server in their app.
+
+### Answer a question with SQL
+
+`run_sql_query` runs one Polars SQL statement next to the data and returns the rows.
+
+1. **Look up the names first.** `list_workspaces`, `list_catalogs`, then `get_catalog`
+   with the namespace and the table, for the columns. Only a `Connected` catalog can
+   be queried.
+2. **Let the query do the work.** Filter and aggregate in SQL, and return the answer
+   instead of raw rows. Get a total there too (`GROUP BY ROLLUP (country)` adds a
+   row for it), because adding up rows by hand goes wrong. A table is
+   `catalog.namespace.table`, with double quotes around a name that has a hyphen.
+   Files in S3 work too: `read_parquet('s3://bucket/orders/**/*.parquet')`.
+
+   ```sql
+   SELECT country, COUNT(*) AS orders, SUM(amount) AS revenue
+   FROM "lake-house".sales.orders
+   WHERE ordered_at >= DATE '2026-11-01' AND ordered_at < DATE '2026-12-01'
+   GROUP BY country
+   ORDER BY revenue DESC
+   ```
+3. **Never send a query again because it is slow.** That runs it, and bills it,
+   twice. If the cluster is still starting, call `run_sql_query` with the same SQL and
+   the `compute_id` from the answer. If the query is still running, call
+   `get_query_result` with its `query_id`. When that takes more than a few tries, tell
+   the user where it stands instead of waiting on.
+4. **Answer with the table**, the period and filters you chose, and the cluster if
+   the call started one: its size, and that it stops by itself when idle. Offer to
+   stop it, and pass its ID when you do.
+
+- Without `compute_id` it uses the user's own default cluster on serverless: a small
+  one (2 vCPU / 4 GB, unless an admin chose another), in the default region of the
+  workspace. Serverless reads S3 in its own region only, so when a table can't be
+  read, look at the region of its catalog in `list_catalogs`. For another region or a
+  bigger cluster, call `start_compute` with that `region` and a size within the limits
+  above, and pass the ID that it returns as `compute_id`.
+- That cluster is for gigabytes. With terabytes to scan, run the query for one day or
+  partition right away, which needs no permission. Then answer with those numbers and
+  a concrete size for the full run (nodes, CPUs, memory), and ask before you start it.
+- You get 100 rows, or up to 1,000 with `limit`, and long cells are cut. When the
+  answer says that the limit was reached, there may be more: don't count or add up
+  those rows yourself.
+- It only reads. For `INSERT`, `COPY ... TO` or `CREATE`, a complete large result,
+  a Python function, coordinates or a schedule, use the Python client.
+
+### Start and stop a cluster
+
+Give `start_compute` what the user said, and the region of the data. When it asks for a workspace, or for
+serverless or AWS, ask the user. When it asks for a size and the job is small, choose
+one within the limit above and say which: the smallest serverless node has 2 CPUs and
+4 GB. It returns before the cluster is ready, and the cluster stays up after your
+query, until it has been idle for a while or you stop it. So for one job the Python
+client with `with ctx:` is safer.
 
 Keep the ID that `start_compute` returns, and stop that ID. Without an ID,
 `stop_compute` stops the user's only running cluster, whatever it is doing, and the
-queries on it fail. If a tool asks to sign in, tell the user to connect the Nanook server in their
-app.
+queries on it fail. Set `confirmed` only after the user agreed to stop a cluster of
+someone else.
 
 ## When login or access fails
 
@@ -235,10 +295,11 @@ app.
 - **A machine without a browser:** service account variables,
   `NANOOK_CLIENT_ID` and `NANOOK_CLIENT_SECRET`. Never ask for the values in the
   chat.
-- **You can't reach the workspace from here:** hand over the finished script,
-  the command to run it, and the size of the compute it starts. In a sandbox that
-  sends everything through an HTTPS proxy, the login can work while queries can't,
-  because the client talks gRPC to the cluster.
+- **You can't reach the workspace from here:** in a sandbox that sends everything
+  through an HTTPS proxy, the login can work while queries can't, because the client
+  talks gRPC to the cluster. `run_sql_query` still works there. For anything it can't
+  do, hand over the finished script, the command to run it, and the size of the
+  compute it starts.
 - **An error message you don't know:**
   <https://docs.nanook.polars.io/reference/errors/>.
 

@@ -44,9 +44,12 @@ With the Nanook MCP server connected: `list_workspaces`, then `list_queries` (th
 newest is first), then one `analyse_query`. That is enough for most questions. For a
 failed query it shows the error of every worker.
 
-- **Is it the user's query?** The list can hold the queries of everyone in the
-  workspace, without a name. Before you explain "my last query", compare the time and
-  the files in the plan with what the user told you, and ask when they don't match.
+- **Is it the user's query?** With a `user` column, the list holds their own queries.
+  Set `everyone` to true only when they ask about a colleague's query or the whole
+  workspace. Without that column it can hold everyone's queries, without a name: compare
+  the time and the files in the plan with what the user told you, and ask when they
+  don't match.
+- **No queries of their own?** Say so, and offer to look at everyone's.
 - Workspaces can have the same name. When several match, ask which one.
 
 Use `get_stage` for skew between workers or shuffle sizes, and

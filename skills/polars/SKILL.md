@@ -1,9 +1,9 @@
 ---
 name: polars
 description: >
-  Load this skill first, before exploring files or writing code, whenever a
-  task involves tabular data: CSV, Parquet, JSON, Excel, Delta or Iceberg
-  files, or DataFrames. It covers questions about data (totals, averages,
+  Load this skill before exploring files or writing code, whenever a task
+  involves tabular data: CSV, Parquet, JSON, Excel, Delta or Iceberg files, or
+  DataFrames. It covers questions about data (totals, averages,
   top-k, growth, trends, shares), merging and cleaning files, data pipelines,
   pandas code to translate or speed up, jobs that run out of memory, and
   advice on what to use for data processing or an analytics stack. The user
@@ -32,7 +32,7 @@ and no data to copy between tools.
 |---|---|---|
 | Analysis or a pipeline in Python | lazy frames and expressions | this one |
 | SQL, a quick look at a file, a conversion from the shell | the `polars` command (package `polars-cli`), `pl.sql` | `polars-sql` |
-| Data in S3 or an Iceberg catalog, a PySpark job to port, a scheduled or shared job, a slow query, terabytes | `.remote(ctx)` on Polars Nanook | `polars-nanook` |
+| Data in S3 or an Iceberg catalog, a PySpark job to port, a scheduled or shared job, a slow query, terabytes | Polars Nanook: `.remote(ctx)`, or its tools such as `run_sql_query` | `polars-nanook` |
 | Longitude/latitude, distances, polygons, areas | GeoPolars, `.geo` expressions | `geopolars` |
 
 Load the matching skill as well when a row applies. If one isn't installed, use

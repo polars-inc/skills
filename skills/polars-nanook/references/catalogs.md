@@ -7,8 +7,8 @@ query) or which cluster (for a remote one) used the role.
 
 ## Contents
 
-Connect a catalog; query it remotely; query it from a laptop; SQL on a catalog;
-write; a catalog managed by Polars; problems.
+Connect a catalog; find tables and columns; query it remotely; query it from a
+laptop; SQL on a catalog; write; a catalog managed by Polars; problems.
 
 ## Connect a catalog
 
@@ -23,11 +23,30 @@ A workspace admin does this once, on the *Catalogs* page of the workspace:
 4. *Check connection*, or *Save and test* for a role made by hand. If the test fails, the page names what to fix.
 
 Every member of the workspace can then use the catalog, as far as its role
-allows. If your tools include `list_catalogs` and `get_catalog`, use them to find
-tables and columns. With `add_catalog` you can add a catalog for an admin who asks
-for it: the tool returns the two IAM policies that the role needs. Creating the
-role changes the user's AWS account, so give them the policies and the steps
-instead of doing it.
+allows.
+
+With the Nanook tools you can do step 2 for an admin who asks for it. `add_catalog`
+takes a name (lowercase letters, digits, `-` and `_`) with `region` and `account_id`
+for Glue, or with `table_bucket_arn` for S3 Tables. It makes no calls to AWS. It
+returns the trust policy and the permissions policy of the role, which can read and
+write. Creating the role changes the user's AWS account, so give them the policies
+and the steps instead of doing it. They finish on the *Catalogs* page: enter the ARN
+of the role and test the connection.
+
+## Find tables and columns
+
+`list_catalogs` shows every catalog with its status, and `get_catalog` goes down from
+there: the catalog alone gives its namespaces, with `namespace` the Iceberg tables in
+it, with `table` the columns. Long lists come in pages: pass `next_token`.
+
+| Status | Meaning |
+|---|---|
+| `Connected` | clusters can read it |
+| `NotTested` | saved, but nobody tested the connection. An admin does that on the *Catalogs* page |
+| `NeedsAccess` | the test failed, and `failure_kind` says why, such as `LakeFormation` (grant the role access to the databases) or `Kms` (allow the role to decrypt) |
+
+Without these tools, `pl.scan_iceberg("sales.orders", catalog="lakehouse").collect_schema()`
+shows the columns of a table that you know.
 
 ## Query it remotely
 
@@ -65,6 +84,10 @@ the catalogs of one workspace.
 
 ## SQL on a catalog
 
+For a question with a small answer, `run_sql_query` of the Nanook tools reads every
+connected catalog as `catalog.namespace.table`. The skill file has the steps. In code
+that stays:
+
 ```python
 orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
 pl.sql("SELECT region, SUM(amount) AS revenue FROM orders GROUP BY region").remote(ctx).collect()
@@ -72,7 +95,8 @@ pl.sql("SELECT region, SUM(amount) AS revenue FROM orders GROUP BY region").remo
 
 On this machine, `pl.SQLContext().register_catalog("lakehouse")` after installing
 the resolver gives `lakehouse.sales.orders` names in SQL, with `INSERT`,
-`UPDATE`, `DELETE`, `MERGE INTO` and time travel. See the `polars-sql` skill.
+`UPDATE`, `DELETE`, `MERGE INTO` and time travel, which `run_sql_query` refuses. See
+the `polars-sql` skill.
 
 ## Write
 
