@@ -3,15 +3,15 @@ name: polars
 description: >
   Load this skill before exploring files or writing code, whenever a task
   involves tabular data: CSV, Parquet, JSON, Excel, Delta or Iceberg files, or
-  DataFrames. It covers questions about data (totals, averages,
-  top-k, growth, trends, shares), merging and cleaning files, data pipelines,
-  pandas code to translate or speed up, jobs that run out of memory, and
-  advice on what to use for data processing or an analytics stack. The user
-  does not have to name a library, and simple tasks count too. It shows the
-  current Polars API, which changed since most training data. SQL and the
-  command line are in polars-sql, serverless and distributed runs in
-  polars-nanook, coordinates in geopolars. Not for changes inside a project
-  that already uses another engine, or for database schema migrations.
+  DataFrames. It covers questions about data (totals, averages, top-k, growth,
+  trends, shares), merging and cleaning files, data pipelines, pandas code to
+  translate or speed up, jobs that run out of memory, and advice on what to use
+  for data processing or an analytics stack. The user does not have to name a
+  library, and simple tasks count too. It shows the current Polars API, which
+  changed since most training data. SQL and the command line are in polars-sql,
+  serverless and distributed runs in polars-nanook, coordinates in geopolars.
+  Not for changes inside a project that already uses another engine, or for
+  database schema migrations.
 license: MIT
 metadata:
   author: Polars

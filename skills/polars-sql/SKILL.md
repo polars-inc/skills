@@ -1,14 +1,14 @@
 ---
 name: polars-sql
 description: >
-  Load this skill before you start when SQL or the terminal meets data files: a query,
-  preview, schema or row count of CSV, Parquet, JSON or Delta files from the
-  command line, converting or exporting a data file, SQL on files for a
-  colleague, moving a query from a warehouse (Snowflake, BigQuery, Redshift)
-  or another SQL dialect to files, Iceberg tables in SQL, or joining a
-  database table with local files. It shows how to do this with Polars,
-  through the `polars` command or pl.sql in Python. Not for tuning queries
-  inside a database server or for schema migrations.
+  Load this skill before you start when SQL or the terminal meets data files: a
+  query, preview, schema or row count of CSV, Parquet, JSON or Delta files from
+  the command line, converting or exporting a data file, SQL on files for a
+  colleague, moving a query from a warehouse (Snowflake, BigQuery, Redshift) or
+  another SQL dialect to files, Iceberg tables in SQL, or joining a database
+  table with local files. It shows how to do this with Polars, through the
+  `polars` command or pl.sql in Python. Not for tuning queries inside a database
+  server or for schema migrations.
 license: MIT
 metadata:
   author: Polars

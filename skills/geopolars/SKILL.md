@@ -1,13 +1,13 @@
 ---
 name: geopolars
 description: >
-  Load this skill before you start when data has coordinates or shapes: longitude and
-  latitude columns, GPS points, WKT, WKB, GeoJSON or GeoParquet geometries.
-  It covers distances, everything within a radius, the nearest place, points
-  inside a zone or polygon, areas in square metres or hectares, buffers,
-  overlaps, and changes of coordinate system (EPSG codes), also when the user
-  only says "which customers are within 5 km of a store". It shows how to do
-  this in Polars with GeoPolars. Not for drawing maps, routing over roads,
+  Load this skill before you start when data has coordinates or shapes:
+  longitude and latitude columns, GPS points, WKT, WKB, GeoJSON or GeoParquet
+  geometries. It covers distances, everything within a radius, the nearest
+  place, points inside a zone or polygon, areas in square metres or hectares,
+  buffers, overlaps, and changes of coordinate system (EPSG codes), also when
+  the user only says "which customers are within 5 km of a store". It shows how
+  to do this in Polars with GeoPolars. Not for drawing maps, routing over roads,
   geocoding addresses or raster images.
 license: MIT
 metadata:
