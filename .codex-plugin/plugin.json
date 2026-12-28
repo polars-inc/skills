@@ -35,7 +35,7 @@
   "interface": {
     "displayName": "Polars",
     "shortDescription": "Query data in Python and SQL",
-    "longDescription": "Ask questions about CSV, Parquet, JSON, Delta and Iceberg data, or build a pipeline, and get a Polars query that runs. The plugin has skills for Polars in Python, for SQL and the polars command line, for coordinates and areas with GeoPolars, and for running queries on Polars Nanook: serverless compute, Iceberg catalogs and scheduled jobs. Connect a Polars Nanook account to find out why a query is slow, to browse the catalogs of a workspace, and to start and stop compute. Compute on Polars Nanook is billed to the connected account. The skills for local data work without an account.",
+    "longDescription": "Ask questions about CSV, Parquet, JSON, Delta and Iceberg data, or build a pipeline, and get a Polars query that runs. The plugin has skills for Polars in Python, for SQL and the polars command line, for coordinates and areas with GeoPolars, and for running queries on Polars Nanook: serverless compute, Iceberg catalogs and scheduled jobs. Connect a Polars Nanook account to ask questions about the tables in your workspace with SQL, to browse and add catalogs, to find out why a query is slow, and to start and stop compute. A SQL query can start a small serverless cluster. Compute on Polars Nanook is billed to the connected account. The skills for local data work without an account.",
     "developerName": "Polars",
     "category": "Developer Tools",
     "capabilities": [
@@ -48,8 +48,8 @@
     "termsOfServiceURL": "https://polars.io/legal/terms-of-use/",
     "defaultPrompt": [
       "What were the top 10 products by growth last quarter in sales.csv?",
-      "Why was my last query on Polars Nanook slow?",
-      "Count the customers within 5 km of each store."
+      "How many orders did we get per country last month? Use the sales.orders table in our catalog.",
+      "Why was my last query on Polars Nanook slow?"
     ],
     "brandColor": "#1E6BFF",
     "composerIcon": "./assets/icon.png",
