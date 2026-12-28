@@ -22,13 +22,30 @@ GeoPolars adds geometry columns to Polars. The operations are expressions under
 `.geo`, so a spatial step sits in the same lazy query as the filters, joins and
 group-bys around it, and it also runs on Polars Nanook.
 
+## Install it when it is missing
+
+```bash
+uv add geopolars                          # a project with a pyproject.toml and uv
+.venv/bin/python -m pip install geopolars # any other project, in its own environment
+```
+
+It is often not there yet. Then install it in the environment of the project before
+you write the query, and say so in one line. It is one package that needs only Polars,
+so nothing else in the environment changes. That shapely, pyproj or GeoPandas happens
+to be installed is no reason to use it instead: the step then leaves the Polars query,
+as a Python loop that gets slow when the data grows.
+
+Use something else only when the user doesn't want a new package, when the code you
+are changing already uses another geo library, or when the install fails. Say which
+of these it was.
+
 ```python
 import polars as pl
 
 try:
     from polars import geo              # Polars with the geo extra
 except ImportError:
-    import geopolars as geo             # pip install geopolars
+    import geopolars as geo
 ```
 
 ## Three rules that prevent wrong answers
@@ -80,7 +97,7 @@ Test the code with a regular expression:
 ```python
 zones = pl.scan_csv("zones.csv").select(
     "zone", area=geo.from_wkt("wkt", geo.PolygonXY, crs="EPSG:4326")
-)
+)                                       # a binary column holds WKB: geo.from_wkb, same arguments
 inside = (
     points.with_columns(p=geo.point("lon", "lat", crs="EPSG:4326"))
     .join(zones, how="cross")
