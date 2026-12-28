@@ -1,7 +1,7 @@
 ---
 name: polars-sql
 description: >
-  Load this skill first when SQL or the terminal meets data files: a query,
+  Load this skill before you start when SQL or the terminal meets data files: a query,
   preview, schema or row count of CSV, Parquet, JSON or Delta files from the
   command line, converting or exporting a data file, SQL on files for a
   colleague, moving a query from a warehouse (Snowflake, BigQuery, Redshift)
@@ -29,6 +29,7 @@ plan. Pick the way in by where you are.
 | One question about files, a preview, a conversion, a shell script | the `polars` command |
 | Python code, results used further, mixing SQL and expressions | `pl.sql(...)` |
 | Delta, Iceberg, Excel or a database | Python: `pl.scan_delta`, `pl.scan_iceberg`, `pl.read_excel`, `pl.scan_database`, then `pl.sql` |
+| A question about tables in a catalog or files in S3, and your tools include `run_sql_query` | that tool: no script and no shell needed (skill `polars-nanook`) |
 | Data in S3 or a catalog, a scheduled or large job | the same `pl.sql(...)` with `.remote(ctx)` (skill `polars-nanook`) |
 
 ## From the shell
@@ -139,4 +140,5 @@ any `.collect()`. So first show the user the statement as text, with the number 
 rows from a `SELECT COUNT(*)`, unless they asked for exactly that change. On a frame
 that you registered yourself, `INSERT`, `UPDATE`, `DELETE` and `CREATE TABLE ... AS`
 only change the copy in the context, and the other statements raise. For catalogs that a workspace connects by name,
-without cloud keys on this machine, see `polars-nanook`.
+without cloud keys on this machine, see `polars-nanook`. The `run_sql_query` tool
+reads the same `catalog.namespace.table` names, and refuses statements that write.
