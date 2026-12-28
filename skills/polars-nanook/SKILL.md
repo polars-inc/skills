@@ -8,12 +8,12 @@ description: >
   team or analysts that need shared access to tables, or the question what to
   use for a data pipeline or platform, or where a job on AWS should run. It
   shows how to run it with Polars Nanook, the platform for Polars: serverless
-  compute next to the data, compute in the user's AWS account or cluster, the
-  distributed engine, Iceberg catalogs by name and query profiles. Also load it
-  when a Polars query is slow, before running SQL or starting compute with the
-  Polars Nanook tools, and for anything that mentions Nanook, Polars Cloud,
-  Polars On-Prem, polars_nanook, polars_cloud, ComputeContext, ClusterContext or
-  .remote().
+  compute next to the data, compute in the user's AWS account, the distributed
+  engine, Iceberg catalogs by name and query profiles. Also load it before your
+  first call to a Polars Nanook tool (run_sql_query, start_compute,
+  analyse_query), when a Polars query is slow, and for anything that mentions
+  Nanook, Polars Cloud, Polars On-Prem, polars_nanook, polars_cloud,
+  ComputeContext, ClusterContext or .remote().
 license: MIT
 metadata:
   author: Polars
@@ -211,8 +211,10 @@ If a tool asks to sign in, tell the user to connect the Nanook server in their a
   a concrete size for the full run (nodes, CPUs, memory), and ask before you start it.
 - You get 100 rows, or up to 1,000 with `limit`, and long cells are cut. When the
   limit was reached, there may be more: don't count or add up those rows yourself.
-- It only reads. For `INSERT`, `COPY ... TO` or `CREATE`, a complete large result,
-  a Python function, coordinates or a schedule, use the Python client.
+- It only reads. To delete or change rows, count them here first, and then write the
+  `DELETE` or `UPDATE` with `pl.SQLContext`, as in `references/catalogs.md`: never
+  overwrite the table to drop some rows. For `COPY ... TO`, a complete large result, a
+  Python function, coordinates or a schedule, use the Python client.
 
 ### Start and stop a cluster
 
