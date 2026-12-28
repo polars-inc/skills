@@ -93,10 +93,17 @@ orders = pl.scan_iceberg("sales.orders", catalog="lakehouse")
 pl.sql("SELECT region, SUM(amount) AS revenue FROM orders GROUP BY region").remote(ctx).collect()
 ```
 
-On this machine, `pl.SQLContext().register_catalog("lakehouse")` after installing
-the resolver gives `lakehouse.sales.orders` names in SQL, with `INSERT`,
-`UPDATE`, `DELETE`, `MERGE INTO` and time travel, which `run_sql_query` refuses. See
-the `polars-sql` skill.
+`run_sql_query` refuses statements that write. Run those on this machine, where the
+same names work. This also does `INSERT`, `UPDATE`, `MERGE INTO` and time travel (skill
+`polars-sql`):
+
+```python
+pn.CatalogResolver("My workspace").install()
+ctx = pl.SQLContext()
+ctx.register_catalog("lakehouse")
+print(ctx.execute("SELECT COUNT(*) FROM lakehouse.sales.orders WHERE status = 'canceled'").collect())
+ctx.execute("DELETE FROM lakehouse.sales.orders WHERE status = 'canceled'")   # runs at once, for everyone
+```
 
 ## Write
 
