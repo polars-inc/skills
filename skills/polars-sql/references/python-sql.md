@@ -94,8 +94,8 @@ catalog (next section) they change the real table. A catalog can't hold views.
 
 ## Iceberg catalogs (Polars >= 2.2)
 
-Needs `pyiceberg` (for Glue: `pip install 'pyiceberg[glue]'`). `register_catalog` is
-unstable, so it can change in a release.
+Needs `pip install 'polars[iceberg,pyarrow]'`, and for Glue also `'pyiceberg[glue]'`.
+`register_catalog` is unstable, so it can change in a release.
 
 ```python
 from pyiceberg.catalog import load_catalog
