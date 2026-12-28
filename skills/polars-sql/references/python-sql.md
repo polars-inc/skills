@@ -145,6 +145,20 @@ TPC-H and TPC-DS query sets. Things to know:
 - On "unsupported function", look the name up in the map below or run
   `SHOW FUNCTIONS LIKE 'date%'` rather than guessing an alternative.
 
+These raise in Polars 2.2. Write the right column instead:
+
+| Raises | Works |
+|---|---|
+| `EXTRACT(EPOCH FROM (t2 - t1))` | `(t2 - t1) / INTERVAL '1 second'` |
+| `DATEDIFF(day, a, b)` | `DATEDIFF('day', a, b)`, with quotes |
+| `DAYNAME(ts)`, `MONTHNAME(ts)` | `STRFTIME(ts, '%A')`, `STRFTIME(ts, '%B')` |
+| `LAST_DAY(d)` | `(DATE_TRUNC('month', d) + INTERVAL '1 month' - INTERVAL '1 day')::DATE` |
+| `TIME_BUCKET`, `DATE_BIN` for 15 minutes | `DATE_TRUNC('hour', ts) + INTERVAL '15 minutes' * (EXTRACT(MINUTE FROM ts) / 15)::INT` |
+| `JSON_EXTRACT(j, '$.a')`, `JSON_VALUE` | `j ->> 'a'` |
+| `LATERAL (... ORDER BY ts DESC LIMIT 1)` | a join with `QUALIFY ROW_NUMBER() OVER (PARTITION BY k ORDER BY ts DESC) = 1` |
+| `DISTINCT ON (k) k, id ... ORDER BY k, ts` | the same with `ts` in the `SELECT`, or `QUALIFY` as above |
+| `CROSS JOIN UNNEST(o.tags) AS u(t)` | `CROSS JOIN UNNEST(o.tags) AS t`, then use `t` |
+
 ## Newer SQL features
 
 Check `pl.__version__` before using these: older versions raise.
@@ -152,7 +166,7 @@ Check `pl.__version__` before using these: older versions raise.
 - **2.1:** `DATE_TRUNC('month', ts)`, `WITH RECURSIVE`, `ASOF JOIN`,
   `GENERATE_SERIES` / `RANGE` as table functions, also with an `INTERVAL` step.
 - **2.2:** `params=`; `COPY`, `INSERT`, `UPDATE`, `CREATE VIEW`, `DESCRIBE <table>`,
-  `SHOW FUNCTIONS`; `CREATE MACRO`; `PIVOT` / `UNPIVOT`; `LATERAL`; a file path in
+  `SHOW FUNCTIONS`; `CREATE MACRO`; `PIVOT` / `UNPIVOT`; `LATERAL` (no `LIMIT` inside); a file path in
   `FROM`; select aliases reused in the same `SELECT`; `allow_file_reads` and
   `allow_file_writes`; fast null-safe joins on `a.id IS NOT DISTINCT FROM b.id`.
 

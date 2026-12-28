@@ -74,7 +74,9 @@ eager code only when the user asks for it.
    `references/insight-recipes.md` has ready shapes for top-k, period over
    period, shares, distributions and time series, and the checks to run.
 3. **Handle dirt at the scan**, for example
-   `pl.scan_csv(path, null_values=["N/A", ""], try_parse_dates=True)`.
+   `pl.scan_csv(path, null_values=["N/A", ""], try_parse_dates=True)`. With a
+   gigabyte or more and full timestamps, leave out `try_parse_dates` and give the
+   format: `pl.col("ts").str.to_datetime("%Y-%m-%d %H:%M:%S")` parses over 5 times as fast.
 4. **Check the result**: row counts before and after a join, how many values
    became null, whether parts add up to the total.
 5. **Answer with the numbers first**, then the definition you used and any rows
@@ -170,7 +172,8 @@ in `polars-nanook`), or print the plan with `lf.explain()`.
 - **Combine conditions with `&`, `|` and `~`**, with parentheses around each
   one. Python's `and`, `or` and `not` raise.
 - **A bare aggregation in `with_columns()` gives the global value.** Add
-  `.over("group")` for the value per group.
+  `.over("group")` for the value per group. `diff`, `shift` and `cum_sum` per group
+  need the order too: `.over("group", order_by="ts")`, without a sort before it.
 - **Null keys don't match in joins, but do form a group in `group_by`.** Pass
   `nulls_equal=True` to the join if they should match. `n_unique()` counts null as
   a value too: `pl.col("id").drop_nulls().n_unique()`.

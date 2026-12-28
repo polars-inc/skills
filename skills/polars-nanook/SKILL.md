@@ -187,7 +187,10 @@ If a tool asks to sign in, tell the user to connect the Nanook server in their a
    row for it), because adding up rows by hand goes wrong. A table is
    `catalog.namespace.table`, with double quotes around a name that has a hyphen:
    `"lake-house".sales.orders`. Files in S3 work too:
-   `read_parquet('s3://bucket/orders/**/*.parquet')`.
+   `read_parquet('s3://bucket/orders/**/*.parquet')`. Three things go wrong without an
+   error: a top N needs `ORDER BY x DESC NULLS LAST`, days between dates need
+   `DATE_DIFF('day', a, b)` (`b - a` is an interval), and `ROUND` on a float rounds
+   halves to even.
 3. **Never send a query again because it is slow.** That runs it, and bills it,
    twice. If the cluster is still starting, call `run_sql_query` with the same SQL and
    the `compute_id` from the answer. If the query is still running, call

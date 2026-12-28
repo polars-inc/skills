@@ -67,7 +67,9 @@ polars -c "COPY (SELECT * FROM 'big.csv' WHERE year = 2026) TO 'y2026.parquet'"
   that this user can read, so look at it first.
 - **Options for a file** go in a function:
   `read_csv('f.csv', separator => ';', null_values => 'N/A')`. An unknown option
-  returns the list of valid ones.
+  returns the list of valid ones. With a gigabyte or more of CSV and full timestamps, add
+  `try_parse_dates => false` and write `STRPTIME(ts, '%Y-%m-%d %H:%M:%S')`: over 5 times as
+  fast.
 - `polars --help` has the full reference with examples, and
   `polars -c "SHOW FUNCTIONS LIKE '%date%'"` finds functions.
 
@@ -110,16 +112,29 @@ databases, and a map of the SQL reference.
 ## Moving a query from another system
 
 1. Keep the text. CTEs, window functions, `QUALIFY`, `ILIKE`, `FILTER`,
-   `GROUP BY ALL`, `PIVOT`, `LATERAL` and correlated subqueries work, so change
-   only what raises.
+   `GROUP BY ALL`, `PIVOT` and correlated subqueries work, so change only what
+   raises. `LATERAL` works too, but not with a `LIMIT` inside: use `QUALIFY`.
 2. Point the table names at the data: a file path, a registered frame, or a
    catalog (`analytics.billing.invoices` becomes `'invoices.parquet'`).
 3. Run it. On an "unsupported function" error, follow the hint or look the name
    up with `SHOW FUNCTIONS`.
-4. Compare row counts and totals with the old system. Some differences don't
-   raise: `1.1` is a decimal, `/` on integers returns a float and `1/0` is `inf`,
-   `CAST(2.7 AS INT)` cuts off to 2, `DATE_TRUNC` returns a timestamp, and rows
-   come in no fixed order without `ORDER BY`.
+4. Compare row counts and totals with the old system, and check the points below.
+
+## Differences that don't raise an error
+
+These give a wrong answer instead of an error, so check them in every query:
+
+- **Days between dates.** `d2 - d1` is an interval, and casting it to an integer gives
+  microseconds. Write `DATE_DIFF('day', d1, d2)` for whole days, or
+  `(t2 - t1) / INTERVAL '1 day'` with the fraction. `AVG(t2 - t1)` works the same way.
+- **Top N.** `ORDER BY x DESC` puts nulls first, as in PostgreSQL. Add `NULLS LAST`.
+- **Halves in amounts.** `ROUND(x, 2)` on a float column and `CAST(x AS DECIMAL(10,2))`
+  round a half to the even digit. For halves up, as in accounting, write
+  `ROUND(CAST(x AS DECIMAL(18,4)), 2)`.
+- **Numbers.** `1.1` is a decimal, `/` on integers returns a float, `1/0` is `inf`, and
+  `CAST(2.7 AS INT)` cuts off to 2.
+- **Order and time.** Rows come in no fixed order without `ORDER BY`, and
+  `DATE_TRUNC` returns a timestamp.
 
 ## Iceberg tables in SQL
 
