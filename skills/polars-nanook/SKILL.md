@@ -9,11 +9,10 @@ description: >
   use for a data pipeline or platform, or where a job on AWS should run. It
   shows how to run it with Polars Nanook, the platform for Polars: serverless
   compute next to the data, compute in the user's AWS account, the distributed
-  engine, Iceberg catalogs by name and query profiles. Also load it before your
-  first call to a Polars Nanook tool (run_sql_query, start_compute,
-  analyse_query), when a Polars query is slow, and for anything that mentions
-  Nanook, Polars Cloud, Polars On-Prem, polars_nanook, polars_cloud,
-  ComputeContext, ClusterContext or .remote().
+  engine, Iceberg catalogs by name and query profiles. Also load it before you
+  start or stop compute with a Polars Nanook tool, when a Polars query is slow,
+  and for anything that mentions Nanook, Polars Cloud, Polars On-Prem,
+  polars_nanook, polars_cloud, ComputeContext, ClusterContext or .remote().
 license: MIT
 metadata:
   author: Polars
@@ -265,8 +264,9 @@ revenue.collect()                                  # on this machine
 revenue.remote(ctx).collect()                      # the same query on Nanook
 ```
 
-Install `polars-nanook[pyiceberg]` for this. See `references/catalogs.md` for
-setup, SQL on a catalog, writes and Polars' own managed catalog.
+Install `polars-nanook[pyiceberg]` and `polars[iceberg,pyarrow]` for this. See
+`references/catalogs.md` for setup, SQL on a catalog, writes and Polars' own
+managed catalog.
 
 ## Scheduled jobs
 

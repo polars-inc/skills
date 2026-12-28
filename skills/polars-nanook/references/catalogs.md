@@ -62,7 +62,7 @@ catalog.
 ## Query it from a laptop
 
 ```bash
-pip install 'polars-nanook[pyiceberg]'
+pip install 'polars-nanook[pyiceberg]' 'polars[iceberg,pyarrow]'
 nanook login
 ```
 
@@ -75,8 +75,8 @@ pl.scan_iceberg("sales.orders", catalog="lakehouse").head(100).collect()
 ```
 
 The same line works remotely with `.remote(ctx)`, so people explore on their
-machine and send the big query to Nanook. The `pyiceberg` extra is needed on
-the client for remote queries too.
+machine and send the big query to Nanook. The client needs these extras for
+remote queries too.
 
 Without the resolver, a local query looks the name up in PyIceberg's own
 configuration, which can point somewhere else or nowhere. One process resolves
@@ -135,6 +135,6 @@ your tools don't offer it, connect Glue or S3 Tables instead.
 | Message | Cause |
 |---|---|
 | `catalog "x" is not connected to this workspace` | a wrong name, the wrong workspace, or a connection that wasn't tested |
-| `No module named 'pyiceberg'` | install `polars-nanook[pyiceberg]` on the client |
+| `No module named 'pyiceberg'`, `'botocore'` or `'pyarrow'` | the install line above, on the client |
 
 Docs: <https://docs.nanook.polars.io/run/catalogs/>
