@@ -36,24 +36,27 @@ places = pl.scan_parquet("places.parquet")          # p is a geometry column aga
 places = places.with_columns(pl.col("p").geo.to_crs("EPSG:4326"))
 ```
 
-The last line matters. A file describes its coordinate system in full instead of
-by its code, and comparing it with a column in `EPSG:4326` raises "different
-CRSs" until you convert it.
+Keep the last line: without it, comparing with a column in `EPSG:4326` raises "different
+CRSs".
 
-GeoPandas and many other tools store the geometry as WKB. Such a column comes in as
-`Wkb`, so decode it first: `pl.col("geometry").geo.from_wkb(geo.MultiPolygonXY)`.
+A geometry that comes in as `Wkb` needs decoding first:
+`pl.col("geometry").geo.from_wkb(geo.MultiPolygonXY)`.
 
-GeoJSON and shapefiles have no reader in GeoPolars. GeoPandas reads them
-(`pip install geopandas`), and WKT carries the shapes over:
+Read GeoJSON, shapefiles and GeoPackage with `pyogrio` (`pip install pyogrio pyarrow`):
 
 ```python
-import geopandas as gpd
+from pyogrio.raw import read_arrow
 
-gdf = gpd.read_file("zones.geojson").to_crs("EPSG:4326")
-zones = pl.DataFrame(gdf.to_wkt()).with_columns(
-    area=geo.from_wkt("geometry", geo.MultiPolygonXY, crs="EPSG:4326")
+meta, table = read_arrow("zones.geojson")
+wkb = meta["geometry_name"] or "wkb_geometry"
+zones = (
+    pl.from_arrow(table)
+    .with_columns(area=pl.col(wkb).geo.from_wkb(geo.MultiPolygonXY).geo.to_crs("EPSG:4326"))
+    .drop(wkb)
 )
 ```
+
+The file brings its own coordinate system, so don't pass `crs` to `from_wkb` here.
 
 ## Bad coordinates and invalid shapes
 
@@ -67,8 +70,7 @@ zones = pl.DataFrame(gdf.to_wkt()).with_columns(
 
 ## Large point-in-polygon joins
 
-Compare bounding boxes first, with a range join, and run the exact test only on
-the pairs that are left:
+Compare bounding boxes first, and run the exact test only on the pairs that are left:
 
 ```python
 box = pl.col("area").geo.bounds().ext.storage()
@@ -92,9 +94,7 @@ Shapes that cross the 180th meridian need to be split first.
 
 ## Large within-distance joins
 
-The same idea: a box of the radius around each store, then the exact distance.
-One degree of latitude is about 111 km, and a degree of longitude shrinks with
-the cosine of the latitude. The box only has to be large enough:
+First a box around each store that is a little larger than the radius, then the exact distance:
 
 ```python
 radius = 5_000

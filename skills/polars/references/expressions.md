@@ -1,29 +1,15 @@
-# String, Temporal, List, Struct Expressions
-
-Load this file when a task involves text processing, date/time arithmetic,
-nested data, or multi-type column selection.
+# Expressions: strings, dates, lists, structs, selectors
 
 ## Contents
 
-Finding & verifying expressions in the API reference; `str.*` (includes
-parsing strings to dates/datetimes); `dt.*` (includes window grouping on
-timestamps); `list.*`; `struct.*`; expression expansion & selectors;
-casting; `when / then / otherwise`.
+Look up a method; strings, with parsing dates; temporal, with grouping on time; lists;
+structs; expression expansion and selectors; casting; `when / then / otherwise`.
 
-## Finding & verifying expressions in the API reference
+## Look up a method
 
-The snippets below are a fast path. For any method you are not certain about
-— or a namespace not covered here — **fetch the live docs rather than
-guessing**.
-
-**Prefer `polars-mcp`** when it is installed in the project environment
-(`polars_search_api("keyword")` / `polars_get_docstring("Expr.str.contains")`).
-**Fall back to `WebFetch`** when it isn't: fetch
-`https://docs.polars.io/api/python/stable/reference/expressions/<slug>.html`
-(use `stable`) and ask for every method in the
-namespace with its current signature and a one-line description.
-
-### Category → URL map
+Don't guess a method that isn't below. Use `help(pl.col("c").str.contains)`, the tools of
+`polars-mcp` when it is connected (`polars_search_api`, `polars_get_docstring`), or fetch
+`https://docs.polars.io/api/python/stable/reference/expressions/<slug>.html`:
 
 | Need | Slug |
 |---|---|
@@ -97,7 +83,7 @@ pl.col("d").str.to_date()
 # ISO datetimes like "2024-01-15T09:30:00"
 pl.col("d").str.to_datetime()
 
-# Custom format — most pandas directives carry over. .%f (microseconds) becomes
+# Custom format — most strftime directives carry over. .%f (microseconds) becomes
 # %.f in Polars, dot included. %z reads "+02:00"; for a trailing Z use %#z
 pl.col("d").str.to_datetime("%Y-%m-%d %H:%M:%S%.f")
 
@@ -229,10 +215,7 @@ pl.col("payload").str.json_decode(pl.Struct({"id": pl.Int64, "name": pl.String})
 
 ## Expression expansion & selectors — `polars.selectors`
 
-One expression can expand to many columns, resolved against the schema when
-the query runs. Prefer this over building one expression per column in a
-Python loop or comprehension: expanded expressions run in parallel in one
-context, and the code does not need to know the column list up front.
+One expression can cover many columns, so you don't need a loop:
 
 ```python
 pl.col("height", "weight")      # explicit names
@@ -242,8 +225,7 @@ pl.all()                        # every column (same as pl.col("*"))
 pl.all().exclude("id")          # everything but
 ```
 
-Selectors are the richer form: they refer to groups of columns by type or
-name pattern, and compose with set operations.
+Selectors pick columns by type or name, and you can combine them:
 
 ```python
 import polars.selectors as cs

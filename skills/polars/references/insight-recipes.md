@@ -1,11 +1,7 @@
 # From Question to Query: Insight Recipes
 
-Query shapes for answering natural language questions about data. Each
-recipe is a complete lazy chain: adapt column names, collect once. Follow the
-workflow in `SKILL.md` — schema first, state how you read vague terms, answer
-with numbers.
-
-Throughout, `lf` is a LazyFrame, e.g.
+Complete queries for common questions about data. Adapt the column names. `lf` is a
+LazyFrame, for example
 `lf = pl.scan_csv("data.csv", try_parse_dates=True, null_values=["N/A", ""])`.
 
 ## Contents
@@ -29,7 +25,7 @@ an answer.
 )
 ```
 
-`top_k` avoids sorting the whole frame; the final sort is presentational.
+`top_k` doesn't sort the whole frame. The last sort only orders the rows you show.
 
 ## "Top N per group" (top 3 products per region)
 
@@ -81,9 +77,7 @@ leave it out or say so. State the definition you used in the answer.
 )
 ```
 
-After `agg`, `pl.col("revenue").sum()` is the grand total; the division
-broadcasts. The same trick works pre-aggregation with
-`.sum().over("region")` for share-within-group.
+For the share within a group, divide by `pl.col("revenue").sum().over("region")`.
 
 ## "What does the distribution of X look like?"
 
@@ -132,10 +126,8 @@ broadcasts. The same trick works pre-aggregation with
 )
 ```
 
-`group_by_dynamic` requires a sorted time column, so sort first: a lazy query doesn't
-check it, and unsorted input gives wrong windows without an error. `every` accepts
-durations like `"1d"`, `"1w"`, `"1mo"`, `"1q"`, `"1y"`; add `group_by=`
-for one series per category.
+Always sort first: unsorted input gives wrong windows without an error. `every` takes `"1d"`,
+`"1w"`, `"1mo"`, `"1q"` or `"1y"`. Add `group_by=` for one series per category.
 
 ## "Break X down by whether/which ..." (conditional breakdown)
 
@@ -153,9 +145,6 @@ for one series per category.
     .collect()
 )
 ```
-
-`expr.filter()` inside `agg` aggregates a subset per group; summing a boolean
-counts how often it is true.
 
 ## "Which X are above/below their group average?" (window)
 
@@ -185,15 +174,12 @@ counts how often it is true.
 )
 ```
 
-`pl.len()` counts rows including nulls; `.count()` counts non-null values of
-a column — pick deliberately. `n_unique()` counts null as one more value, so drop
-the nulls first, as SQL's `COUNT(DISTINCT x)` does.
+`pl.len()` counts rows, `.count()` counts values that aren't null, and `n_unique()` counts
+null as a value, so drop the nulls first.
 
 ---
 
 ## Sanity checks before presenting an answer
-
-Cheap checks that catch most wrong answers:
 
 ```python
 result = query.collect()
@@ -203,8 +189,6 @@ result.null_count()                # unexpected nulls from a join or cast?
 lf.select(pl.len()).collect()      # input row count for a gut check
 ```
 
-If a left or inner join produced more rows than the left input, the key was not
-unique on the right side. If a mean, median, min or max is null, or a sum is 0, the
-source column likely contained only nulls after filtering, or a cast with
-`strict=False` nulled unparsable values; check `lf.head().collect()` for dirty data and
-move cleaning into the scan (`null_values=[...]`).
+- More rows after a join: the key isn't unique on the right.
+- A mean that is null or a sum that is 0: only nulls were left after the filter or a cast with
+  `strict=False`. Look at the raw values, and clean them in the scan with `null_values=[...]`.

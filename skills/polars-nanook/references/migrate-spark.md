@@ -1,8 +1,7 @@
 # From PySpark to Polars on Nanook
 
-A batch job that reads files or Iceberg tables, transforms them and writes the
-result moves well: rewrite the transformation as one lazy query and submit it
-with `.remote(ctx)`. There is no session to configure or to keep alive.
+Rewrite the transformation as one lazy query and submit it with `.remote(ctx)`. There is no
+session to configure or to keep alive.
 
 ## Contents
 
