@@ -315,7 +315,7 @@ values in `pl.lit()`.
     .alias("age_group")
 )
 
-# Multiple conditions (CASE WHEN)
+# Several conditions: the first one that matches wins
 (
     pl.when(pl.col("score") >= 90).then(pl.lit("A"))
     .when(pl.col("score") >= 80).then(pl.lit("B"))
@@ -328,7 +328,7 @@ values in `pl.lit()`.
 pl.col("v").fill_null(0)
 pl.col("v").fill_null(strategy="forward")     # also: "backward"
 
-# SUM(CASE WHEN ...) inside agg() — then() can take another column
+# A sum over some rows only, inside agg(): then() can take another column
 lf.group_by("dept").agg(
     pl.when(pl.col("status") == "active")
       .then(pl.col("salary"))
