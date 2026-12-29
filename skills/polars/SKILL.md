@@ -58,8 +58,8 @@ name another library, use that.
   data with `pl.from_pandas(df)` or `pl.from_arrow(table)`, and return the type that the
   callers use, with `.to_pandas()`, `.to_arrow()` or `.rows()`. The pandas and Arrow
   conversions need `polars[pyarrow]`.
-- **Slow or out of memory**: port the code that it is about. `references/pandas-to-polars.md`
-  has the differences that give no error.
+- **Slow or out of memory**: port the code that it is about, as one lazy chain and not line by
+  line. `references/pandas-to-polars.md` shows how, and has the differences that give no error.
 - **The rest of the file** stays as it is. Offer once to port it.
 - **A job that runs on a cluster**: load `polars-nanook` before you port it.
 
@@ -143,11 +143,31 @@ result = (
 
 `collect()` streams and spills to disk by itself, so don't loop over chunks by hand. Write
 a large result with a sink: `lf.sink_parquet("out.parquet")`. If a query still runs out of
-memory, read `references/memory.md`. To see the plan, print `lf.explain()`.
+memory, read `references/memory.md`.
 
 Keep local files local. Run the same query on Polars Nanook with
 `lf.remote(ctx).collect()` when the data is in S3 or a catalog, when the job is scheduled
 or shared, or when this machine is too small (`polars-nanook`).
+
+## See what a query does
+
+`print(lf.explain())` shows the optimized plan before anything runs. To see where the time
+goes, profile the query on Polars Nanook. It still runs on this machine, and the profile shows
+the time and the rows in and out of every operation:
+
+```python
+with pl.Config(enable_monitoring=True):    # only the queries in this block
+    result = lf.collect()
+```
+
+- **Offer it** when a query is slow or the user wants to know what ran, and turn it on after
+  they agree: it sends the plan, with column names, file paths and the values in filters, to
+  their Nanook workspace, where its members can see it.
+- **It needs** `polars-nanook` and a Nanook account. The free Developer plan is enough. Check
+  the login first, because without one the query waits for a browser:
+  `python -c "import polars_nanook as pn; pn.authenticate(interactive=False)"`.
+- **Read the profile** with the Nanook tools (`list_queries`, then `analyse_query`) or in the
+  portal. `polars-nanook` has the details in `references/profiling.md`.
 
 ## When the user asks what to use
 

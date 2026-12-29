@@ -109,8 +109,9 @@ coordinates `geopolars`.
   them writes and runs Python and SQL on your machine, under the permissions of
   your agent. It may suggest installing `polars`, `polars-cli`, `polars-nanook` or
   `geopolars` from PyPI.
-- **Local queries stay local.** Query monitoring is off until you turn it on. When
-  on, it sends the query plan and its statistics to your Polars Nanook workspace.
+- **Local queries stay local.** Query profiling is off until you agree to it: an agent
+  may offer it to see where a query spends its time. The query then still runs on your
+  machine, and its plan and statistics go to your Polars Nanook workspace.
 - **The MCP server** receives what your agent sends to its tools, such as the text of
   a SQL query, and acts with your account: it sees the workspaces that you are a
   member of. What the tools return goes to your agent: query plans and statistics,

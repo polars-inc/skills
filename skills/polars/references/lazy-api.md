@@ -120,5 +120,3 @@ This skill targets Polars 2. On 1.x (check `pl.__version__`), adjust:
   `qcut(n, labels=...)`.
 - From 1.36, pass `empty_as_null=False` to `explode()`: same result (empty lists produce
   no rows) without a deprecation warning.
-- In SQL, numeric literals are `Float64` (`price * 1.1` is `Float64`), and
-  errors raise when the query is built rather than at `collect()`.

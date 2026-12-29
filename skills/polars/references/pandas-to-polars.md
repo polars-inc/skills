@@ -2,17 +2,48 @@
 
 ## Contents
 
-General approach; API patterns; parsing dates; renaming columns; differences in results;
-`pd.crosstab`; logic patterns.
+One chained query; before you port; API patterns; parsing dates; renaming columns;
+differences in results; `pd.crosstab`; logic patterns.
 
-## General approach
+## One chained query, not pandas steps
 
-Before writing any code:
+The most common mistake in a port is Polars written the pandas way: read the whole file, then
+one statement per step, each on a full DataFrame. It runs, but Polars can't optimize across the
+steps. Write the pipeline as one lazy chain. Polars then sees the whole query, reads only the
+columns and rows that the result needs, and keeps no intermediate frames in memory.
+
+```python
+# pandas style: every line runs at once, on all rows and all columns
+df = pl.read_csv("orders.csv")
+df = df.filter(pl.col("status") == "paid")
+df = df.with_columns(total=pl.col("quantity") * pl.col("price"))
+out = df.group_by("region").agg(pl.col("total").sum())
+out = out.sort("total", descending=True)
+
+# Polars: one lazy chain, optimized as a whole
+out = (
+    pl.scan_csv("orders.csv")
+    .filter(pl.col("status") == "paid")
+    .with_columns(total=pl.col("quantity") * pl.col("price"))
+    .group_by("region")
+    .agg(pl.col("total").sum())
+    .sort("total", descending=True)
+    .collect()
+)
+```
+
+- `pd.read_csv` becomes `pl.scan_csv`, and the query ends with one `.collect()` or a sink.
+- Don't translate line by line. Read what the pandas code computes, then write that as one
+  query.
+- A step that you want to name stays lazy: `paid = orders.filter(...)`, without `.collect()`.
+  When several outputs share it, run them together with `pl.collect_all`.
+- A loop over rows or groups becomes an expression, usually with `.over()`.
+
+## Before you port
 
 1. **Look at the data**: `.collect_schema()` on the inputs, and the shape of the output.
-2. **Write one lazy query** for the whole pipeline, not a translation line by line. `pd.read_csv` becomes `pl.scan_csv`, and the query ends with one `.collect()` or a sink. When several outputs share it, use `pl.collect_all`.
-3. **Use expressions** instead of `apply`. If you don't know the expression, look it up (`expressions.md`). `map_elements` and `map_groups` are 10× slower or worse, so use them only when no expression exists.
-4. **Match the output column order**: pandas reorders columns implicitly (`reset_index()` moves the index column to the front; `df["new"] = ...` appends at the end). If the pipeline creates any new column, finish with an explicit `.select(...)` in the pandas result's order.
+2. **Use expressions** instead of `apply`. If you don't know the expression, look it up (`expressions.md`). `map_elements` and `map_groups` are 10× slower or worse, so use them only when no expression exists.
+3. **Match the output column order**: pandas reorders columns implicitly (`reset_index()` moves the index column to the front; `df["new"] = ...` appends at the end). If the pipeline creates any new column, finish with an explicit `.select(...)` in the pandas result's order.
 
 ---
 
@@ -114,10 +145,10 @@ Key details:
 
 | Scenario | Avoid | Write |
 |----------|-------|---------|
-| SQL `WHERE key IN (SELECT ...)` / `EXISTS` | inner join + `.unique()` | `.join(subquery, on=key, how="semi")` |
-| SQL `NOT EXISTS` | left join + null filter | `.join(subquery, on=key, how="anti")`. For `NOT IN`, drop null keys on both sides first; if the subquery holds a null, SQL's `NOT IN` returns no rows at all |
-| Scalar threshold from a subquery | `.select(...).item()` → Python scalar | cross-join the subquery and compare column-to-column — stay lazy |
+| Keep rows whose key is in another frame: `df[df.key.isin(other.key)]` | inner join + `.unique()` | `.join(other, on="key", how="semi")`. pandas `isin` also matches a missing key with a missing key: add `nulls_equal=True` for that |
+| Keep rows whose key is not in another frame: `df[~df.key.isin(other.key)]` | left join + null filter | `.join(other, on="key", how="anti")`, with `nulls_equal=True` to treat missing keys as pandas does |
+| A threshold computed from another frame | `.select(...).item()` → Python scalar | cross-join the one-row frame and compare column with column: the query stays lazy |
 | Filter rows against an aggregate of the same frame | extract scalar with `.item()`, then filter | aggregations broadcast inside `filter`: `.filter(pl.col("x") > pl.col("x").quantile(0.9))` |
 | Annotate rows with group-level aggregates (pandas: aggregate + merge back, or `transform`) | `group_by().agg()` + join back | window expression: `expr.over(keys)` inside `with_columns`; for time buckets `expr.over(pl.col(ts).dt.truncate("5m"))` |
 | Dict lookup per value | `map_elements(lambda v: mapping[v])` | `.replace_strict(mapping)` — stays in the engine, about 10× faster; raises on unmapped values like the lambda (pass `default=` to map misses instead) |
-| `SUM(CASE WHEN cond THEN val ELSE 0 END)` | separate `_tmp` column + drop | inline: `pl.when(cond).then(val).otherwise(0).sum()` inside `.agg()` |
+| Sum only the rows that meet a condition: `df[cond].groupby(k)["val"].sum()` | a temporary column that you drop again | `pl.col("val").filter(cond).sum()` inside `.agg()` |
