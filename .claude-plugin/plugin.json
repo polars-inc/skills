@@ -27,9 +27,7 @@
     "serverless",
     "distributed",
     "query-profiling",
-    "geospatial",
-    "pandas",
-    "spark"
+    "geospatial"
   ],
   "privacyPolicyUrl": "https://polars.io/legal/privacy-statement/"
 }

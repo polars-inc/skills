@@ -27,9 +27,18 @@ jobs:
         run: echo "version=$(jq -r .version plugin.json)" >> "$GITHUB_OUTPUT"
 
       - name: Build the skill zips for claude.ai and the plugin zip
+        env:
+          # The login server that ChatGPT uses to sign in to the Nanook MCP server.
+          AUTH: https://auth.prd.nanook.polars.io/realms/Polars
         run: |
           (cd skills && for skill in *; do zip -qr "../$skill.zip" "$skill"; done)
-          zip -qr polars-plugin.zip plugin.json mcp.json skills assets README.md LICENSE
+          # ChatGPT wants the sign-in addresses in mcp.json. Codex drops a server that
+          # has them, so they go into the copy in the zip only.
+          mkdir pkg && cp -r plugin.json skills assets README.md LICENSE pkg/
+          jq --arg oidc "$AUTH/protocol/openid-connect" --arg reg "$AUTH/clients-registrations/openid-connect" \
+            '.mcpServers.nanook.extensions["com.openai"].auth = {type: "oauth", authorizationUrl: ($oidc + "/auth"), tokenUrl: ($oidc + "/token"), registrationUrl: $reg, client: {mode: "dcr"}}' \
+            mcp.json > pkg/mcp.json
+          (cd pkg && zip -qr ../polars-plugin.zip .)
         shell: bash
 
       - name: Create release if tag is missing
