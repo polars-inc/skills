@@ -1,9 +1,7 @@
 # Iceberg catalogs
 
-With a catalog in the workspace, people and jobs name a table
-(`sales.orders`) instead of a path, and Polars Nanook hands out short-lived
-credentials. Nobody needs AWS keys, and CloudTrail shows which user (for a local
-query) or which cluster (for a remote one) used the role.
+With a catalog in the workspace, people and jobs use a table by name (`sales.orders`), and
+nobody needs AWS keys: Polars Nanook hands out short-lived credentials.
 
 ## Contents
 
@@ -56,9 +54,6 @@ with ctx:
     orders.filter(pl.col("day") >= pl.date(2026, 1, 1)).remote(ctx).collect()
 ```
 
-The query carries only the name. The cluster resolves it with the role of the
-catalog.
-
 ## Query it from a laptop
 
 ```bash
@@ -74,9 +69,7 @@ pn.CatalogResolver("My workspace").install()       # once per Python process
 pl.scan_iceberg("sales.orders", catalog="lakehouse").head(100).collect()
 ```
 
-The same line works remotely with `.remote(ctx)`, so people explore on their
-machine and send the big query to Nanook. The client needs these extras for
-remote queries too.
+The same query runs remotely with `.remote(ctx)`. The client needs these extras for that too.
 
 Without the resolver, a local query looks the name up in PyIceberg's own
 configuration, which can point somewhere else or nowhere. One process resolves

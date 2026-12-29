@@ -4,7 +4,7 @@ A context says where remote queries run. The query itself doesn't change.
 
 ## Contents
 
-Contexts; serverless; AWS; a cluster they run; starting, reusing and stopping;
+Contexts; serverless; AWS; starting, reusing and stopping;
 running a remote query; distributed or single node; storage access; packages
 and versions; memory; old names; docs map.
 
@@ -24,31 +24,24 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
 # Ray: RayComputeContext from the polars_nanook_ray package
 ```
 
-- Arguments are keyword-only. `cpus` and `memory` (GB) are per node.
-  `cluster_size` is the number of nodes. Always pass it: on AWS a missing value
-  comes from the workspace defaults and can be larger than you announced. On
-  serverless it is 1.
-- Without `provider`, `NANOOK_DEFAULT_PROVIDER` applies, then the workspace's
-  default. Pass it in scripts, so that they do the same everywhere.
+- `cpus` and `memory` (GB) are per node, and `cluster_size` is the number of nodes. Always pass
+  `provider` and `cluster_size`: otherwise the defaults of the workspace apply, which can be
+  larger than you announced.
 - `pn.set_compute_context(ctx)` sets a default, after which `lf.remote()` needs
   no argument.
 
 ## Serverless
 
-- On by default for every workspace. Starts in about a second from warm
-  machines, in some 15 seconds from cold.
-- Use the region of the data. The portal lists the available regions, and
-  without `region` the workspace's default applies.
-- Nodes are ARM64 with at least 2 CPUs and 4 GB. Always set `cpus` and `memory`
-  together. Without them the client raises, or, in newer versions, connects to
-  the user's default cluster. `run_sql_query` uses that cluster too, so `with` or
-  `stop()` would end those queries.
+- On by default for every workspace. Starts in seconds.
+- Use the region of the data. The workers reach S3 in their own region only, and no HTTP URLs,
+  Google Cloud Storage or Azure. The portal lists the available regions.
+- Nodes are ARM64 with at least 2 CPUs and 4 GB. Always set `cpus` and `memory` together.
+  Without them, newer versions connect to the user's default cluster, which `run_sql_query`
+  uses too: `with` or `stop()` would end those queries.
 - `instance_type`, `storage`, GPUs, autoscaling and HDFS are for the other
   deployments.
 - Only the latest `polars` and `polars-nanook` releases are supported. Upgrade
   both before looking for another cause of an error.
-- The workers reach S3 in their own region only. HTTP URLs, Google Cloud
-  Storage and Azure don't work.
 - **Bucket access:** an admin adds the policy from *Integrations >
   Infrastructure > Serverless* to the bucket. It names the role of Polars
   Nanook, and its condition on the workspace ID must stay: without it, every
@@ -79,11 +72,10 @@ ctx = pn.ClusterContext(uri="https://scheduler.internal")
   stops it by hand. Otherwise it stops after `idle_timeout_mins` without queries.
   The minimum is 10. Without a value the setting of the workspace applies: on AWS
   60 unless an admin changed it, and on serverless a shorter one.
-- `ctx.register("etl-small")` saves the settings as a manifest.
-  `pn.ComputeContext(workspace=..., name="etl-small")` starts it or reconnects
-  to the running cluster, so several scripts can share one. Don't use `with` or
-  `stop()` on such a shared cluster: it ends every query that still runs on it.
-  Their Polars and Python versions must match the ones in the manifest.
+- To share a cluster between scripts, save its settings with `ctx.register("etl-small")`, and
+  use `pn.ComputeContext(workspace=..., name="etl-small")`. Don't use `with` or `stop()` on it:
+  that ends every query that still runs there. The Polars and Python versions of the scripts
+  must match.
 - `pn.ComputeContext.list("My workspace")` shows every cluster with its status.
   Use it, or `nanook compute list`, to check that nothing was left running.
   `pn.ComputeContext.connect(id)` reconnects to one.
@@ -105,13 +97,10 @@ res = q.remote(ctx).execute(blocking=False)                   # submit now, res.
   client. Use it for results that fit in memory.
 - `.execute()`, `.show()` and `.await_and_scan()` keep the result with the
   cluster, for a day on serverless and AWS.
-- `.remote(ctx).explain()` and `.show_graph()` show the distributed plan without
-  reading data. The cluster makes the plan, so the call starts one if none runs.
+- `.remote(ctx).explain()` shows the distributed plan without reading data, but does start a
+  cluster if none runs.
 
 ## Distributed or single node
-
-Remote queries run on the distributed engine: stages, connected by shuffles,
-spread over the workers.
 
 ```python
 q.remote(ctx).distributed(max_workers=8, partitions_per_worker=4).sink_parquet(...)
@@ -150,10 +139,8 @@ sink uses another IAM role. Don't put access keys in the code.
   Serverless and default AWS nodes are ARM64, so a compiled package needs an
   ARM64 wheel.
 - `polars-nanook` pins one `polars` version. Upgrade the two together.
-- With a `ClusterContext`, the client's Polars must match the cluster's release,
-  and Python must match to the patch version. That also holds without Python
-  functions of your own, because scans of cloud storage carry a Python credential
-  provider. A mismatch shows up as "deserialization failed".
+- With a `ClusterContext`, the client needs the same Polars release and the same Python patch
+  version as the cluster. A mismatch shows up as "deserialization failed".
 
 ## Memory
 

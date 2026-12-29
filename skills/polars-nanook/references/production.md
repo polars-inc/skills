@@ -43,10 +43,9 @@ with ctx:                                   # stops the cluster, also after an e
         raise RuntimeError(f"the query ended as {run.status.name}")
 ```
 
-Three things make it safe to run unattended: the login can't hang, the cluster
-stops when the job fails, and the scheduler sees every failure. `await_result()`
-raises for a failed query. The check on `status` catches one that was canceled, for
-example because someone stopped the cluster.
+The login can't hang, the cluster stops when the job fails, and the scheduler sees every
+failure: `await_result()` raises for a failed query, and the check on `status` catches a
+canceled one.
 
 ## Login
 
@@ -58,8 +57,8 @@ this step: a secret doesn't belong in the chat or in the repository.
 
 ## Schedule it
 
-The scheduler only submits the query and waits. The work happens on Nanook, so
-the smallest runner is enough. Use what the team already has:
+The work happens on Nanook, so the smallest runner is enough. Use the scheduler that the team
+already has:
 
 | Scheduler | How |
 |---|---|
@@ -112,7 +111,8 @@ or write to an Iceberg table and delete the day before the append
    with a source that the user trusts.
 2. Run one full day remotely. Read the profile for memory and shuffle volume, and
    set `cpus`, `memory` and `cluster_size` from it.
-3. Check that the workers can write to the target bucket, not only read.
+3. Check that the workers can read the source bucket and write to the target bucket. On
+   serverless, that takes a bucket policy (`references/compute.md`).
 4. Tell the user the size, the measured duration and the schedule, and ask for
    the go-ahead. A schedule keeps costing money, so it is their decision.
 

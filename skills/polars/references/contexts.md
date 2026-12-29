@@ -1,13 +1,12 @@
-# Expression Contexts
+# Contexts
 
-Expressions are lazy descriptions of transformations. They compute nothing
-until placed in a **context**; the context determines what columns appear
-in the output, how broadcasting works, and the row count of the result.
+An expression runs inside a context. The context decides which columns and how many rows
+come out.
 
 ## Contents
 
 `select()`, `with_columns()`, `filter()`, `group_by() + agg()`, `over()`,
-`sort()`, `join()`, putting contexts together.
+`sort()`, `join()`.
 
 | Context | Purpose | Keeps other columns | Row count |
 |---|---|---|---|
@@ -23,8 +22,7 @@ in the output, how broadcasting works, and the row count of the result.
 
 ## select()
 
-Returns only the specified columns. Expressions must produce series of the
-same length or scalars; scalars broadcast.
+Returns only the given columns. A single value is repeated on every row.
 
 ```python
 lf.select(
@@ -35,17 +33,14 @@ lf.select(
 )
 ```
 
-Expression expansion works here too — one expression covering many columns,
-expanded against the schema and run in parallel: `lf.select(cs.numeric())`,
-`lf.select((cs.float() * 1.1).name.suffix("_adj"))`. Selection forms, set
-operations and renaming: see the expansion section of `expressions.md`.
+One expression can cover many columns: `lf.select(cs.numeric())` or
+`lf.select((cs.float() * 1.1).name.suffix("_adj"))`. See "Expression expansion" in
+`expressions.md`.
 
 ## with_columns()
 
-Adds or replaces columns; everything else passes through. A plain
-aggregation like `pl.col("v").mean()` produces a scalar that Polars
-broadcasts to every row — it does not error. Use `over("group")` for the
-*per-group* aggregate aligned to each row instead.
+Adds or replaces columns and keeps the rest. `pl.col("v").mean()` gives the mean of the whole
+column on every row. Use `over("group")` for the mean per group.
 
 ```python
 lf.with_columns(
@@ -56,19 +51,11 @@ lf.with_columns(
 )
 ```
 
-One context, one expression per distinct operation. When the operation is
-the same for every column, expand instead of generating one expression per
-column:
+Don't loop over columns with one `with_columns` each:
 
 ```python
-# avoid: one expression per column (a loop of contexts is worse still)
-lf.with_columns((pl.col(c) * 2).alias(f"{c}_scaled") for c in ["a", "b", "c"])
-
-# prefer: one expanded expression
-lf.with_columns((pl.col("a", "b", "c") * 2).name.suffix("_scaled"))
-
-# a comprehension is fine when the logic genuinely differs per column
-lf.with_columns((pl.col(c) * m).alias(f"{c}_s") for c, m in factors.items())
+lf.with_columns((pl.col("a", "b", "c") * 2).name.suffix("_scaled"))           # the same for each
+lf.with_columns((pl.col(c) * m).alias(f"{c}_s") for c, m in factors.items())  # different for each
 ```
 
 ## filter()
@@ -88,14 +75,12 @@ lf.filter(
 Common predicates: `is_in`, `is_between` (inclusive), `is_null`,
 `is_not_null`, `str.contains`, `str.starts_with`, `str.ends_with`.
 
-Null behavior: `filter(pl.col("v") > 10)` silently drops null rows, because
-a comparison against null is null; add `| pl.col("v").is_null()` to keep them.
+`filter(pl.col("v") > 10)` drops rows where `v` is null. Add `| pl.col("v").is_null()` to keep
+them.
 
 ## group_by() + agg()
 
-One output row per unique group; output columns are the grouping keys plus
-the aggregations. `maintain_order=True` keeps first-seen group order (costs
-some parallelism).
+One row per group, with the keys and the aggregations.
 
 ```python
 lf.group_by("region", "channel").agg(
@@ -128,32 +113,22 @@ pl.col("v").first()                 # also: last(); current row order within gro
 pl.col("v").implode()               # collect group values into a list
 ```
 
-Conditional aggregation, the workhorse for breakdown questions —
-`expr.filter()` aggregates a subset per group, and summing a boolean counts
-how often it is true:
+Aggregate a part of the group, or count how often something is true:
 
 ```python
 pl.col("salary").filter(pl.col("level") == "senior").mean()
 (pl.col("status") == "active").sum()
 ```
 
-Sorting within a group to get "the X with the highest Y":
+The X with the highest Y in each group:
 
 ```python
-lf.group_by("category").agg(
-    pl.col("product").sort_by("revenue", descending=True)
-        .first().alias("top_product")
-)
+lf.group_by("category").agg(top_product=pl.col("product").max_by("revenue"))
 ```
-
-To control `first()`/`last()` semantics, sort the frame before grouping:
-`lf.sort("date", descending=True).group_by("customer").agg(...)`.
 
 ## over() - window functions
 
-Computes a grouped result inside `select()` or `with_columns()` while
-keeping the original row count — the way to put a group aggregate on every
-row.
+Puts a value per group on every row, and keeps all rows.
 
 ```python
 lf.with_columns(
@@ -166,35 +141,10 @@ lf.with_columns(
 )
 ```
 
-`cum_sum`, `shift`, `diff` and other expressions that depend on the order need
-`order_by=`. Give it there instead of sorting the frame first: on 45 million rows that
-took a third less time and less than half the memory.
+`cum_sum`, `shift` and `diff` need `order_by=`. That is faster than sorting the frame first.
 
-`lf.group_by("g").agg(pl.col("v").mean())` returns one row per group;
-`lf.select(pl.col("v").mean().over("g"))` returns the input row count with
-the group mean repeated.
-
-Mapping strategies control how non-scalar window results map back:
-
-- `"group_to_rows"` (default): each value returns to its original row.
-  Requires the result to have the same length as the group.
-- `"join"`: the whole group result becomes a list, repeated on every row
-  of the group.
-- `"explode"`: rows are emitted grouped together, so their order changes. A plain
-  column next to it keeps the old order, and the values then belong to different
-  rows without an error. So give every column in the `select` the same `over`, the
-  key included:
-
-```python
-lf.select(
-    pl.col("country", "athlete").sort_by("rank")
-        .over("country", mapping_strategy="explode")
-)
-```
-
-`"join"` and `"explode"` run in memory. For the top n per group,
-`group_by("country").agg(pl.col("athlete").sort_by("rank").head(3)).explode("athlete")`
-is simpler, and faster with many groups.
+For the top n per group, use a group-by:
+`group_by("country").agg(pl.col("athlete").sort_by("rank").head(3)).explode("athlete")`.
 
 ## sort()
 
@@ -215,49 +165,8 @@ lf.join(other, on="id", how="anti")    # rows in lf with no match
 lf.join(other, on="id", how="semi")    # rows in lf with a match, lf cols only
 ```
 
-Join facts that bite:
-
-- A left join introduces nulls for unmatched rows; check
-  `result.null_count()` after joining.
-- If the right key is not unique, the left side fans out: more rows after
-  an inner/left join means duplicate keys on the right.
-- Joins don't keep row order. Pass `maintain_order="left"` to keep the left
-  frame's order, or `.sort()` the result.
-- Anti joins are the idiomatic "which X never did Y".
-
----
-
-## Putting contexts together
-
-Same order as the canonical pattern in `SKILL.md`; note the second
-`with_columns()`, which computes from the aggregates:
-
-```python
-result = (
-    lf
-    .filter((pl.col("year") == 2024) & (pl.col("status") == "completed"))
-    .group_by("region", "month")
-    .agg(
-        pl.col("profit").sum().alias("total_profit"),
-        pl.col("customer_id").n_unique().alias("customers"),
-    )
-    .with_columns(
-        per_customer=pl.col("total_profit") / pl.col("customers")
-    )
-    .sort("total_profit", descending=True)
-    .collect()
-)
-```
-
-Anti-patterns:
-
-```python
-# filtering after expensive work
-lf.join(other, on="id").filter(pl.col("year") == 2024)      # avoid
-lf.filter(pl.col("year") == 2024).join(other, on="id")      # prefer
-
-# loop of contexts
-for c in cols: lf = lf.with_columns(pl.col(c) * 2)     # avoid
-lf.with_columns(pl.col(cols) * 2)                      # prefer, replaces cols
-lf.with_columns((pl.col(cols) * 2).name.suffix("_x"))  # prefer, adds new cols
-```
+- A left join gives nulls for rows without a match. Count them with `result.null_count()`.
+- More rows than before means that the key isn't unique on the right.
+- Joins don't keep row order. Pass `maintain_order="left"`, or `.sort()` the result.
+- Filter before the join, not after it.
+- "Which X never did Y" is an anti join.

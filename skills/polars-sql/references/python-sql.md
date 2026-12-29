@@ -1,8 +1,6 @@
 # SQL in Python
 
-Polars runs SQL on the same lazy engine as expressions: a query compiles to
-the same optimized plan, so it is as fast as the equivalent expression chain,
-streams and spills the same way, and runs on Polars Nanook unchanged.
+SQL runs on the same engine as expressions, here and on Polars Nanook.
 
 ## Contents
 
@@ -35,15 +33,12 @@ ctx = pl.SQLContext(orders=orders, customers=customers)
 ctx.execute("SELECT * FROM orders LIMIT 5").collect()
 ```
 
-`DataFrame.sql()` returns a `DataFrame`; the other entry points return a
-`LazyFrame`. Syntax errors raise when the query is built; unknown columns
-and unsupported functions surface at `collect_schema()` or `collect()`, so
-run `.collect_schema()` before executing.
+`DataFrame.sql()` returns a `DataFrame`. Run `.collect_schema()` before you execute a query:
+it finds unknown columns and unsupported functions.
 
 ## Parameters (Polars >= 2.2)
 
-Pass user-supplied values as parameters, never by formatting them into the
-query string. A parameter is bound as a literal, so it cannot inject SQL:
+Pass values from users as parameters, so that they can't inject SQL:
 
 ```python
 pl.sql("SELECT * FROM orders WHERE revenue > $1 AND region = $2",
@@ -56,16 +51,13 @@ pl.sql("SELECT * FROM orders WHERE region = :region", params={"region": "EU"})
 
 ## Mixing SQL and expressions
 
-A SQL result is an ordinary `LazyFrame`: continue with expressions where
-that is simpler, and the whole chain still optimizes as one plan.
-`pl.sql_expr("price * qty AS total")` puts a single SQL expression inside
-`select()` or `with_columns()`.
+A SQL result is a `LazyFrame`, so you can go on with expressions.
+`pl.sql_expr("price * qty AS total")` puts one SQL expression in `select()` or
+`with_columns()`.
 
 ## Writing results and large data
 
-SQL results stream and spill like any lazy query
-(memory limits are in the `polars` skill). For results larger than memory, sink instead of
-collecting:
+Write a result that is larger than memory with a sink:
 
 ```python
 pl.sql("SELECT ... FROM orders").sink_parquet("out.parquet")
@@ -125,9 +117,7 @@ ctx.execute("""
 
 ## Dialect notes
 
-Polars SQL follows PostgreSQL, with a few differences. CTEs, joins,
-subqueries, window functions, `QUALIFY` and set operations all work, up to the
-TPC-H and TPC-DS query sets. Things to know:
+Polars SQL follows PostgreSQL, with a few differences:
 
 - Numeric literals without an exponent are typed as Decimal, as in
   PostgreSQL: an integer or Decimal column times `1.1` returns `Decimal`
@@ -142,8 +132,9 @@ TPC-H and TPC-DS query sets. Things to know:
   of different symbols.
 - Select aliases can be reused later in the same `SELECT`:
   `SELECT v * 2 AS d, d + 1 AS e`.
-- On "unsupported function", look the name up in the map below or run
-  `SHOW FUNCTIONS LIKE 'date%'` rather than guessing an alternative.
+- On "unsupported function", run `SHOW FUNCTIONS LIKE 'date%'` or use the map below.
+- Timestamps in a CSV of a gigabyte or more parse much faster with a format:
+  `read_csv('f.csv', try_parse_dates => false)` and `STRPTIME(ts, '%Y-%m-%d %H:%M:%S')`.
 
 These raise in Polars 2.2. Write the right column instead:
 

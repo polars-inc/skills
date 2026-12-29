@@ -1,8 +1,5 @@
 # Profiling: find out why a query is slow, then fix it
 
-Read the profile before you change the query. It shows which operation takes
-the time, so that you change that one.
-
 ## Contents
 
 Get a profile; read it with the tools; what to look for; share a profile.
@@ -56,8 +53,8 @@ Use `get_stage` for skew between workers or shuffle sizes, and
 `get_query_plans` for the full plan. Without the tools, the *Queries* tab in the
 portal shows the same.
 
-Operator time is summed over threads and workers, so it can be larger than the
-wall time. Compare operators with each other, not with the clock.
+Operator time adds up all threads and workers, so compare operators with each other, not with
+the clock.
 
 ## What to look for
 
