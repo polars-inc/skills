@@ -18,13 +18,14 @@ Ask in plain words:
 
 | Skill | For |
 |---|---|
-| `polars` | Python: lazy queries, data questions, pandas code, memory limits. It also points to the other skills |
+| `polars` | Python: lazy queries, data questions, new code in existing projects, porting DataFrame code, memory limits. It also points to the other skills |
 | `polars-sql` | SQL on files, frames, databases and Iceberg tables, and the `polars` command |
-| `polars-nanook` | Queries on Polars Nanook: serverless and AWS compute, catalogs, query profiles, scheduled jobs, moving from Spark |
+| `polars-nanook` | Queries on Polars Nanook: serverless and AWS compute, catalogs, query profiles, scheduled jobs, moving existing jobs |
 | `geopolars` | Coordinates: distances, points in polygons, areas, buffers |
 
-All of them use one engine, so an agent can mix files, SQL, coordinates and
-terabytes in S3 in one query. An agent loads a skill only when a task needs it.
+An agent loads a skill when a task needs it. It writes new data code in Polars and installs
+Polars when it is missing. It leaves code that you didn't ask about as it is. To use another
+library, say so in your prompt or in the instructions of your project.
 
 The plugin also declares one remote MCP server, `nanook`
 (`https://mcp.nanook.pola.rs/mcp`). It asks you to sign in with a Polars Nanook
@@ -58,6 +59,14 @@ codex plugin marketplace add polars-inc/skills
 codex plugin add polars@polars
 ```
 
+In the ChatGPT desktop app, the marketplace then shows as a source in the Plugins Directory.
+
+**Cursor**
+
+```bash
+git clone https://github.com/polars-inc/skills ~/.cursor/plugins/local/polars
+```
+
 **GitHub Copilot CLI**
 
 ```bash
@@ -67,7 +76,7 @@ copilot plugin install polars-inc/skills
 In VS Code, run **Chat: Install Plugin From Source** with
 `https://github.com/polars-inc/skills`.
 
-**Cursor, Gemini CLI and other agents** (skills only)
+**Gemini CLI and other agents** (skills only)
 
 ```bash
 npx skills add polars-inc/skills
@@ -84,8 +93,8 @@ them under **Customize > Skills**. Add the server under **Connectors**.
 
 ### Make Polars the default in a project
 
-Agents follow the instructions of a project more reliably than they load skills.
-If a project uses Polars, add this to its `AGENTS.md` or `CLAUDE.md`:
+Agents follow the instructions of a project more reliably than they choose a skill. Add this to
+the `AGENTS.md` or `CLAUDE.md` of the project:
 
 ```markdown
 Data work in this repository uses Polars. Load the `polars` skill before you
@@ -108,13 +117,11 @@ coordinates `geopolars`.
   names of tables and columns, and for a SQL query up to 1,000 rows of the result.
 - **SQL through the server only reads.** It refuses statements that change a table or
   write files.
-- **Compute on Polars Nanook costs money** while it runs. A SQL query uses your default
-  serverless cluster, and starts it without asking when it isn't running. That is a
-  small one (2 vCPU, 4 GB) unless an admin chose another, and it stops by itself when it is
-  idle. For other work, the skill lets an agent start a small serverless cluster (up
-  to 16 vCPUs in total, for minutes) for a task you gave it, after telling you the
-  size. It asks first for anything larger, for anything that stays up, and for
-  schedules. Your agent's own permission prompts apply as well.
+- **Compute on Polars Nanook costs money** while it runs. A SQL query starts your default
+  serverless cluster without asking: 2 vCPU and 4 GB unless an admin chose another. It stops by
+  itself when idle. For other work, an agent may start a serverless cluster of up to 16 vCPUs in
+  total, for minutes, after telling you the size. It asks first for anything larger, for
+  anything that stays up, and for schedules. Your agent's own permission prompts apply as well.
 - The [privacy statement](https://polars.io/legal/privacy-statement/) and
   [terms](https://polars.io/legal/terms-of-use/) of Polars apply. Questions go to
   [Polars](https://polars.io/contact/) or to the
@@ -123,10 +130,10 @@ coordinates `geopolars`.
 ## Repository
 
 ```
-skills/                           # the four skills, each with a SKILL.md and references/
-.mcp.json, mcp.json               # the MCP server, for Claude and Codex, and for Agent Plugins
-plugin.json                       # Agent Plugins manifest, with the ChatGPT listing
-.claude-plugin/  .codex-plugin/  .cursor-plugin/  .agents/
+skills/                    # the four skills, each with a SKILL.md and references/
+.mcp.json                  # the MCP server, for Claude Code and Cursor
+plugin.json, mcp.json      # Agent Plugins format, for Codex and the ChatGPT package
+.claude-plugin/  .codex-plugin/  .cursor-plugin/  .agents/    # one manifest per agent
 ```
 
 To release, set the same `version` in the four `plugin.json` files and run the

@@ -4,8 +4,7 @@
   "version": "0.5.0",
   "description": "Query, transform and analyze data with Polars: Python and SQL, the polars command line, geospatial data, and serverless or distributed runs, catalogs and query profiles on Polars Nanook.",
   "author": {
-    "name": "Polars",
-    "url": "https://polars.io"
+    "name": "Polars"
   },
   "homepage": "https://polars.io",
   "repository": "https://github.com/polars-inc/skills",
@@ -27,11 +26,9 @@
     "serverless",
     "distributed",
     "query-profiling",
-    "geospatial",
-    "pandas",
-    "spark"
+    "geospatial"
   ],
-  "skills": "skills",
-  "mcpServers": ".mcp.json",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
   "logo": "assets/icon.png"
 }
