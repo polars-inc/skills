@@ -1,9 +1,9 @@
 # Polars skills
 
-Skills from the team behind [Polars](https://polars.io) that teach coding agents to
-query, transform and analyze data with Polars, and a connection to
-[Polars Nanook](https://docs.nanook.polars.io), the platform that runs Polars
-queries on serverless and distributed compute.
+Skills from the [Polars](https://polars.io) team that help coding agents query,
+transform and analyze data with Python and SQL. The plugin also includes the
+[Polars Nanook MCP server](https://docs.nanook.polars.io/get-started/mcp/) so agents
+can run read-only SQL on workspace data, browse catalogs and explain slow queries.
 
 Ask in plain words:
 
@@ -27,9 +27,8 @@ An agent loads a skill when a task needs it. It writes new data code in Polars a
 Polars when it is missing. It leaves code that you didn't ask about as it is. To use another
 library, say so in your prompt or in the instructions of your project.
 
-The plugin also declares one remote MCP server, `nanook`
-(`https://mcp.nanook.polars.io/mcp`). It asks you to sign in with a Polars Nanook
-account, and gives an agent these tools:
+Sign in to `nanook` (`https://mcp.nanook.polars.io/mcp`) with your Polars Nanook
+account to give your agent access to these tools in your workspaces.
 
 | Tools | What they do |
 |---|---|
@@ -39,7 +38,7 @@ account, and gives an agent these tools:
 | `start_compute`, `stop_compute` | Start and stop a cluster, on serverless or in your AWS account |
 | `list_workspaces` | Find the workspace |
 
-Everything else works without an account.
+Local Polars, Polars SQL and GeoPolars work without a Nanook account.
 
 ## Install
 
@@ -109,9 +108,9 @@ coordinates `geopolars`.
   them writes and runs Python and SQL on your machine, under the permissions of
   your agent. It may suggest installing `polars`, `polars-cli`, `polars-nanook` or
   `geopolars` from PyPI.
-- **Local queries stay local.** Query profiling is off until you agree to it: an agent
-  may offer it to see where a query spends its time. The query then still runs on your
-  machine, and its plan and statistics go to your Polars Nanook workspace.
+- **Profile a local query.** With your approval, an agent can use
+  `pl.Config(enable_monitoring=True)` with `polars-nanook` installed. The query runs on
+  your machine, and Polars sends its plan and runtime statistics to your Nanook workspace.
 - **The MCP server** receives what your agent sends to its tools, such as the text of
   a SQL query, and acts with your account: it sees the workspaces that you are a
   member of. What the tools return goes to your agent: query plans and statistics,
@@ -140,9 +139,8 @@ plugin.json, mcp.json      # Agent Plugins format, for Codex and the ChatGPT pac
 To release, set the same `version` in the four `plugin.json` files and run the
 Release workflow.
 
-For lookups in the Polars version that a project has installed, there is also
-[`polars-mcp`](https://github.com/r-brink/polars-mcp), a local MCP server. The
-skills use it when it is there.
+For API lookups against the installed version of Polars, the skills can also use
+[`polars-mcp`](https://github.com/r-brink/polars-mcp), a separate local MCP server.
 
 ## License
 

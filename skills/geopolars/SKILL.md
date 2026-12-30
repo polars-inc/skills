@@ -1,14 +1,13 @@
 ---
 name: geopolars
 description: >
-  Use GeoPolars for work on locations. Load this skill before you start when
-  data has coordinates or shapes: longitude and latitude columns, GPS points,
-  WKT, WKB, GeoJSON or GeoParquet, also in a script that uses another geo
-  library. It covers distances, everything within a radius, the nearest place,
-  points inside a zone or polygon, areas, buffers, overlaps and changes of
-  coordinate system (EPSG codes), also when the user only says "which customers
-  are within 5 km of a store". Not for drawing maps, routing over roads,
-  geocoding addresses or raster images.
+  Use GeoPolars to query coordinates and shapes, including longitude and
+  latitude columns, GPS points, WKT, WKB, GeoJSON and GeoParquet. Load this
+  skill for distances, radius and nearest-location queries, points in polygons,
+  areas, buffers, overlaps and coordinate system conversions (EPSG codes).
+  It applies to plain-language questions such as "which customers are within
+  5 km of a store" and to scripts that already use another geospatial library.
+  Map drawing, road routing, geocoding and raster images are outside its scope.
 license: MIT
 metadata:
   author: Polars

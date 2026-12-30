@@ -2,7 +2,7 @@
   "name": "polars",
   "displayName": "Polars",
   "version": "0.5.0",
-  "description": "Query, transform and analyze data with Polars: Python and SQL, the polars command line, geospatial data, and serverless or distributed runs, catalogs and query profiles on Polars Nanook.",
+  "description": "Query and transform tabular and geospatial data with Polars in Python or SQL. Use the Polars Nanook MCP server to run read-only SQL on serverless compute, browse catalogs and inspect query profiles.",
   "author": {
     "name": "Polars",
     "url": "https://polars.io"

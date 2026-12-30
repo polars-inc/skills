@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "polars",
   "version": "0.5.0",
-  "description": "Query, transform and analyze data with Polars: Python and SQL, the polars command line, geospatial data, and serverless or distributed runs, catalogs and query profiles on Polars Nanook.",
+  "description": "Query and transform tabular and geospatial data with Polars in Python or SQL. Use the Polars Nanook MCP server to run read-only SQL on serverless compute, browse catalogs and inspect query profiles.",
   "author": {
     "name": "Polars",
     "url": "https://polars.io"
@@ -34,7 +34,7 @@
       "interface": {
         "displayName": "Polars",
         "shortDescription": "Query data in Python and SQL",
-        "longDescription": "Ask questions about CSV, Parquet, JSON, Delta and Iceberg data, or build a pipeline, and get a Polars query that runs. The plugin has skills for Polars in Python, for SQL and the polars command line, for coordinates and areas with GeoPolars, and for running queries on Polars Nanook: serverless compute, Iceberg catalogs and scheduled jobs. Connect a Polars Nanook account to ask questions about the tables in your workspace with SQL, to browse and add catalogs, to find out why a query is slow, and to start and stop compute. A SQL query can start a small serverless cluster. Compute on Polars Nanook is billed to the connected account. The skills for local data work without an account.",
+        "longDescription": "Ask questions about CSV, Parquet, JSON, Delta and Iceberg data, or build a pipeline, and get a Polars query that runs. The plugin has skills for Polars in Python, for SQL and the polars command line, for coordinates and areas with GeoPolars, and for running queries on Polars Nanook: serverless compute, Iceberg catalogs and scheduled jobs. Sign in to the Polars Nanook MCP server to run read-only SQL on workspace data using serverless compute, browse and add catalogs, investigate slow queries, and start and stop compute. With the polars-nanook package, enable_monitoring sends the plan and runtime metrics from local Polars queries to your Nanook workspace for profiling. Remote SQL can start a small serverless cluster. Compute on Polars Nanook is billed to the connected account. The skills for local data work without an account.",
         "developerName": "Polars",
         "category": "Developer Tools",
         "capabilities": [

@@ -1,14 +1,12 @@
 ---
 name: polars-sql
 description: >
-  Use Polars for SQL on data files. Load this skill before you start when SQL or
-  the terminal meets data files: a query, preview, schema or row count of CSV,
-  Parquet, JSON or Delta files from the command line, converting or exporting a
-  data file, an analytical SQL query in a script, moving a query from a data
-  warehouse or another SQL dialect to files, Iceberg tables in SQL, or joining a
-  database table with local files. It uses the `polars` command, or pl.sql in
-  Python. Not for tuning queries inside a database server or for schema
-  migrations.
+  Use the `polars` command or `pl.sql` in Python to query, preview, count,
+  convert or export data. Load this skill for SQL on CSV, Parquet, JSON, Delta
+  or Iceberg data and DataFrames, or for inspecting files from the shell. It
+  also covers porting warehouse SQL to files and joining database results
+  with local data. Database-server tuning and schema migrations are outside
+  this skill's scope.
 license: MIT
 metadata:
   author: Polars
@@ -27,7 +25,7 @@ SQL runs on the same engine as Polars expressions.
 | A question about files, a preview, a conversion, a shell script | the `polars` command |
 | Python code, or a mix of SQL and expressions | `pl.sql(...)` |
 | Delta, Iceberg, Excel or a database | `pl.scan_delta`, `pl.scan_iceberg`, `pl.read_excel` or `pl.scan_database`, then `pl.sql` |
-| Tables in a catalog or files in S3, and you have the tool `run_sql_query` | that tool (skill `polars-nanook`) |
+| Tables in a catalog or files in S3, with `run_sql_query` available | the Nanook MCP server's `run_sql_query` tool (skill `polars-nanook`) |
 | Data in S3 or a catalog, a scheduled or large job | `pl.sql(...)` with `.remote(ctx)` (skill `polars-nanook`) |
 
 ## From the shell
