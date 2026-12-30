@@ -2,9 +2,9 @@
 
 ## Contents
 
-Read and write; bad coordinates and invalid shapes; large point-in-polygon
-joins; large within-distance joins; distance to a shape; useful methods;
-running on Polars Nanook.
+Read and write; read only an area from a large file; bad coordinates and
+invalid shapes; large point-in-polygon joins; large within-distance joins;
+distance to a shape; perimeters; useful methods; running on Polars Nanook.
 
 All examples use `import polars as pl` and `geo` as in SKILL.md.
 
@@ -58,6 +58,25 @@ zones = (
 
 The file brings its own coordinate system, so don't pass `crs` to `from_wkb` here.
 
+## Read only an area from a large file
+
+`geo.with_covering` adds a column with the bounding box of each shape. A filter on that
+column goes into the Parquet scan, which can then skip row groups outside the area. Sort the
+file by location to make that work well. Write it with `POLARS_GEOPARQUET_WRITE` set, as above:
+
+```python
+lf.with_columns(geo.crs_to_projjson("shape")).pipe(geo.with_covering).sink_parquet("shapes.parquet")
+
+box = pl.col("shape_bbox").ext.storage().struct       # "bbox" if the column is called geometry
+area = pl.scan_parquet("shapes.parquet").filter(
+    box.field("xmin") <= 5.1, box.field("xmax") >= 4.7,
+    box.field("ymin") <= 52.5, box.field("ymax") >= 52.2,
+)
+```
+
+This keeps every shape whose box touches the area. Use `relate()` afterwards for an exact
+answer.
+
 ## Bad coordinates and invalid shapes
 
 - A latitude outside -90 to 90 makes `distance()`, `area()` and `to_crs()` raise.
@@ -66,7 +85,8 @@ The file brings its own coordinate system, so don't pass `crs` to `from_wkb` her
   the nulls, and tell the user.
 - `(0, 0)` is a valid point in the Atlantic, and usually a missing value.
 - `pl.col("shape").geo.is_valid_ogc()` finds polygons that cross themselves.
-  Their area and overlaps can't be trusted.
+  Their area and overlaps can't be trusted. `null_out_invalid_ogc()` turns them
+  into nulls. It doesn't repair them, so count the nulls and tell the user.
 
 ## Large point-in-polygon joins
 
@@ -94,21 +114,34 @@ Shapes that cross the 180th meridian need to be split first.
 
 ## Large within-distance joins
 
-First a box around each store that is a little larger than the radius, then the exact distance:
+First a box around each store that is a little larger than the radius, then the exact distance.
+A box that crosses the 180th meridian also has to find the customers on the other side, where
+the longitude jumps from 180 to -180. So each store gets a copy of its box 360 degrees to the
+left and to the right, and only the copies that reach the map stay:
 
 ```python
 radius = 5_000
-stores = stores.with_columns(
-    dlat=pl.lit(radius / 110_000),
-    dlon=radius / (110_000 * pl.col("store_lat").radians().cos()),
+dlat = radius / 110_000
+edge = (pl.col("store_lat").abs() + dlat).radians().cos()     # the box is widest near the pole
+stores = (
+    stores.with_columns(
+        dlat=pl.lit(dlat),
+        dlon=(dlat / edge.clip(lower_bound=1e-9)).clip(upper_bound=180),
+        box_lon=pl.concat_list(pl.col("store_lon") + shift for shift in (-360, 0, 360)),
+    )
+    .explode("box_lon")
+    .filter(
+        pl.col("box_lon") - pl.col("dlon") <= 180,
+        pl.col("box_lon") + pl.col("dlon") > -180,
+    )
 )
 nearby = (
     customers.join_where(
         stores,
         pl.col("lat") >= pl.col("store_lat") - pl.col("dlat"),
         pl.col("lat") <= pl.col("store_lat") + pl.col("dlat"),
-        pl.col("lon") >= pl.col("store_lon") - pl.col("dlon"),
-        pl.col("lon") <= pl.col("store_lon") + pl.col("dlon"),
+        pl.col("lon") >= pl.col("box_lon") - pl.col("dlon"),
+        pl.col("lon") < pl.col("box_lon") + pl.col("dlon"),      # < so that no pair counts twice
     )
     .with_columns(
         metres=geo.point("lon", "lat", crs="EPSG:4326").geo.distance(
@@ -118,6 +151,8 @@ nearby = (
     .filter(pl.col("metres") <= radius)
 )
 ```
+
+This expects longitudes from -180 to 180.
 
 ## Distance to a shape
 
@@ -135,15 +170,30 @@ hits = (
 )
 ```
 
+## Perimeters
+
+Measure the boundary. It includes the edges of holes:
+
+```python
+zones.with_columns(metres=pl.col("area").geo.boundary().geo.length())      # PolygonXY
+
+perimeters = (                                                             # MultiPolygonXY
+    zones.select("zone", part=pl.col("area").geo.parts())
+    .explode("part")
+    .group_by("zone")
+    .agg(metres=pl.col("part").geo.boundary().geo.length().sum())
+)
+```
+
 ## Useful methods
 
 | Need | Method on `.geo` |
 |---|---|
-| Measure | `distance`, `length`, `area`, `shortest_line_between` |
-| Position | `x`, `y`, `centroid`, `bounds` |
+| Measure | `distance`, `length`, `area`, `boundary`, `shortest_line_between` |
+| Position | `x`, `y`, `centroid`, `bounds`, `total_bounds` |
 | Change | `to_crs`, `buffer`, `simplify`, `convex_hull`, `intersection`, `difference` |
 | Compare | `relate`, `is_topologically_equal` |
-| Check | `is_valid_ogc` |
+| Check | `is_valid_ogc`, `null_out_invalid_ogc` |
 | Convert | `to_wkt`, `to_wkb` |
 
 ## Running on Polars Nanook

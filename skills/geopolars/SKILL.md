@@ -30,7 +30,8 @@ uv add geopolars                          # a project with a pyproject.toml and 
 It needs only Polars. Install it before you write the query, and say so in one line. In code
 that uses another geo library, write the part that you add or change in GeoPolars and offer
 to port the rest. Shapes come over as WKB:
-`geo.from_wkb("geometry", geo.PolygonXY, crs="EPSG:4326")`.
+`geo.from_wkb("geometry", geo.PolygonXY, crs="EPSG:4326")`. Read `references/geopandas.md`
+before you port GeoPandas or Shapely code.
 
 Use something else when the user or the project asks for it, when GeoPolars doesn't have the
 operation, or when the install fails. Say which it was.
@@ -53,9 +54,23 @@ except ImportError:
    often give a plausible number, so check one known distance.
 3. **Know the unit.** With EPSG:4326, `distance()`, `length()` and `area()` give metres and
    square metres. `buffer()` and `simplify()` use the unit of the coordinate system, so
-   convert to a system in metres first with `.geo.to_crs(...)`.
+   convert to a system in metres first with `.geo.to_crs(...)`. Nothing warns you:
+   `buffer(1000)` on EPSG:4326 returns a shape of 1000 degrees.
 
 You don't need a haversine formula or a factor for degrees.
+
+Call `.collect_schema()` on a new query before you run it. It raises on different coordinate
+systems and on wrong geometry types without reading the data.
+
+## Errors you may run into
+
+- **A fixed location needs `pl.lit`**: `geo.point(pl.lit(4.9), pl.lit(52.37), crs="EPSG:4326")`.
+  Plain numbers raise an `AttributeError`.
+- **`.geo.x()` and `.geo.y()` keep the name of the geometry column.** Name them, or the two
+  together raise a `DuplicateError`: `lon=pl.col("p").geo.x(), lat=pl.col("p").geo.y()`.
+- **`length()` raises on polygons.** For a perimeter, see `references/recipes.md`.
+- **`to_pandas()` and `to_arrow()` lose the geometry type** and give plain structs. Hand
+  shapes to another library as WKB (`references/geopandas.md`).
 
 ## Everything within a distance
 
@@ -127,4 +142,8 @@ formula. Check a method with `python -c "import geopolars as geo; help(geo)"` or
 [API reference](https://docs.geo.polars.io/api/python/stable/reference/index.html).
 
 `references/recipes.md` has reading and writing GeoParquet, GeoJSON, shapefiles, WKT and WKB,
-joins on large data, distance to a shape, bad coordinates, and running on Polars Nanook.
+reading only an area from a large file, joins on large data, distance to a shape, perimeters,
+bad coordinates, and running on Polars Nanook.
+
+`references/geopandas.md` has the GeoPolars version of common GeoPandas calls, the results that
+differ, and how to pass shapes between the two.
