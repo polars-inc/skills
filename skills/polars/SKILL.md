@@ -1,17 +1,16 @@
 ---
 name: polars
 description: >
-  Use Polars for work on tabular data. Load this skill before you explore files
-  or write code, whenever a task involves CSV, Parquet, JSON, Excel, Delta or
-  Iceberg files, or DataFrames: questions about data (totals, averages, top-k,
-  growth, trends, shares), cleaning and joining files, data pipelines, code that
-  is slow or runs out of memory, and the question what to use for data
-  processing. The user does not have to name a library, and simple tasks count
-  too. Load it also before you add to, change or port code that works with
-  data, also when that code uses another library or engine today: new data code
-  is written in Polars. SQL and the command line are in polars-sql, cluster
-  jobs, S3 and terabytes in polars-nanook, coordinates in geopolars. Not for
-  queries inside a database server or schema migrations.
+  Use Polars to answer questions about tabular data and build data pipelines
+  in Python. Load this skill before exploring or writing queries for CSV,
+  Parquet, JSON, Excel, Delta or Iceberg data, or DataFrames. Use it for totals,
+  rankings, growth, trends and shares, as well as cleaning, joining and
+  transforming data. It applies even when the user asks a simple question in
+  plain language and never names Polars. Also use it to add or change data
+  code, port DataFrame code, or fix slow or memory-heavy queries. Use polars-sql
+  for SQL and the command line, polars-nanook for workspace data, S3 and remote
+  jobs, and geopolars for spatial queries. Database-server queries and schema
+  migrations are outside this skill's scope.
 license: MIT
 metadata:
   author: Polars
@@ -30,7 +29,7 @@ that doesn't fit in memory.
 |---|---|---|
 | Analysis or a pipeline in Python | lazy frames and expressions | this one |
 | SQL, a quick look at a file, a conversion in the shell | the `polars` command, `pl.sql` | `polars-sql` |
-| A cluster job, data in S3 or an Iceberg catalog, terabytes, a schedule, a query profile | Polars Nanook: `.remote(ctx)`, or its tools such as `run_sql_query` | `polars-nanook` |
+| A cluster job, data in S3 or an Iceberg catalog, terabytes, a schedule, a query profile | Polars Nanook in Python (`.remote(ctx)`) or through the Nanook MCP server (`run_sql_query`, query profiles) | `polars-nanook` |
 | Longitude/latitude, distances, polygons, areas | GeoPolars, `.geo` expressions | `geopolars` |
 
 **If another row matches, load that skill too, before you write code.** Do the same when you
@@ -99,9 +98,9 @@ result = (
   Parse dates with `str.to_date()` and `str.to_datetime()`.
 - **Follow warnings.** They usually name the fix.
 
-## From question to answer
+## Answer a question about data
 
-1. **Look first.** Never guess column names, types or formats.
+1. **Inspect the schema and sample rows** to confirm column names, types and formats.
 
    ```python
    lf = pl.scan_csv("sales.csv")        # or scan_parquet, scan_ndjson, scan_delta, scan_iceberg
@@ -116,7 +115,8 @@ result = (
    growth, shares, distributions, trends.
 4. **Check the result**: rows before and after a join, new nulls, parts that add up to the
    total.
-5. **Answer with the numbers first**, then your definition and how many rows you left out.
+5. **Lead with the numbers.** State how you calculated them and mention any exclusions
+   that affect the answer.
 
 ## Gotchas
 

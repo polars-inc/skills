@@ -1,22 +1,22 @@
 ---
 name: polars-nanook
 description: >
-  Use Polars Nanook, the platform for Polars, to run queries in the cloud. Load
-  this skill for data in S3 or an AWS Glue or S3 Tables catalog, hundreds of
-  gigabytes or terabytes, a scheduled job, tables that a team shares, the
-  question where to run a data job or pipeline, and before you write, change,
-  port or migrate a job that runs on a cluster. Load it also
-  before you use a Polars Nanook tool: SQL on the tables of a workspace,
-  catalogs, the profile of a slow query, starting or stopping compute. It covers
-  serverless compute, compute in the user's AWS account, the distributed engine
-  and Iceberg catalogs, and anything that mentions Nanook, Polars Cloud,
-  polars_nanook, polars_cloud, ComputeContext or .remote().
+  Use Polars Nanook for queries and pipelines that run remotely. Load this
+  skill for data in S3 or an AWS Glue or S3 Tables catalog, shared tables,
+  hundreds of gigabytes or terabytes, scheduled jobs, cluster jobs and
+  migrations, and decisions about where to run a pipeline. Also load it before
+  using the Nanook MCP server to answer data questions with read-only SQL,
+  browse or add catalogs, investigate slow queries, or start and stop compute.
+  Covers serverless and AWS compute, the distributed engine, and Iceberg
+  catalogs. Use it for Nanook, Polars Cloud, `polars_nanook`, `polars_cloud`,
+  `ComputeContext` or `.remote()`.
 license: MIT
 metadata:
   author: Polars
   homepage: https://docs.nanook.polars.io
-compatibility: Requires Python 3.11+, polars, polars-nanook and a Polars Nanook
-  account. Serverless needs the latest release of both packages.
+compatibility: Requires a Polars Nanook account. MCP tools use the connection
+  in your agent. The Python client requires Python 3.11+, polars and
+  polars-nanook. Serverless Python jobs need the latest release of both packages.
 ---
 
 # Polars Nanook
@@ -27,8 +27,9 @@ team shares by name, and a profile of every query.
 
 There are two ways in, with the same compute and catalogs:
 
-- **The Nanook tools** (the MCP server in this plugin): a question that one SQL query answers,
-  finding tables, and profiles. See "The Nanook tools".
+- **The Nanook MCP server**: answer a question with read-only SQL over connected catalogs or
+  accessible S3 files, find tables and columns, and investigate slow queries. See
+  [The Nanook tools](#the-nanook-tools-mcp-server).
 - **The Python client**: jobs, code that stays, results written to files or tables, and large
   runs.
 
@@ -128,10 +129,11 @@ the Nanook server in their app.
    `read_parquet('s3://bucket/orders/**/*.parquet')`.
 3. **Avoid three silent mistakes.** A top N needs `ORDER BY x DESC NULLS LAST`, days between
    dates need `DATE_DIFF('day', a, b)`, and `ROUND` on a float rounds halves to even.
-4. **Never send a query again because it is slow.** That runs it, and bills it, twice. While
-   the cluster starts, call `run_sql_query` with the same SQL and the `compute_id` from the
-   answer. While the query runs, call `get_query_result` with its `query_id`. After a few
-   tries, say where it stands.
+4. **Follow the query status.** If the cluster is starting and the response returns a
+   `compute_id` without a `query_id`, call `run_sql_query` with the same SQL and that
+   `compute_id`. Once you have a `query_id`, poll `get_query_result` with that ID. A new
+   submission can run and bill the query twice. If it is still running after a few checks,
+   report its status and query ID.
 5. **Answer with the table**, the period and filters, and the cluster if the call started one:
    its size, and that it stops by itself when idle.
 
