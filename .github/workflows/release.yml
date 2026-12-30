@@ -29,7 +29,7 @@ jobs:
       - name: Build the skill zips for claude.ai and the plugin zip
         env:
           # The login server that ChatGPT uses to sign in to the Nanook MCP server.
-          AUTH: https://auth.prd.nanook.polars.io/realms/Polars
+          AUTH: https://auth.prd.nanook.pola.rs/realms/Polars
         run: |
           (cd skills && for skill in *; do zip -qr "../$skill.zip" "$skill"; done)
           # ChatGPT wants the sign-in addresses in mcp.json. Codex drops a server that

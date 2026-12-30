@@ -28,7 +28,7 @@ Polars when it is missing. It leaves code that you didn't ask about as it is. To
 library, say so in your prompt or in the instructions of your project.
 
 The plugin also declares one remote MCP server, `nanook`
-(`https://mcp.nanook.pola.rs/mcp`). It asks you to sign in with a Polars Nanook
+(`https://mcp.nanook.polars.io/mcp`). It asks you to sign in with a Polars Nanook
 account, and gives an agent these tools:
 
 | Tools | What they do |
