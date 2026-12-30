@@ -7,9 +7,8 @@ structs; expression expansion and selectors; casting; `when / then / otherwise`.
 
 ## Look up a method
 
-Don't guess a method that isn't below. Use `help(pl.col("c").str.contains)`, the tools of
-`polars-mcp` when it is connected (`polars_search_api`, `polars_get_docstring`), or fetch
-`https://docs.polars.io/api/python/stable/reference/expressions/<slug>.html`:
+Use `help(pl.col("c").str.contains)` to check a method in the installed version of Polars.
+For expression documentation, see `https://docs.polars.io/api/python/stable/reference/expressions/<slug>.html`.
 
 | Need | Slug |
 |---|---|
@@ -194,6 +193,7 @@ pl.col("address").struct.field("zip_code")
 
 # Rename fields
 pl.col("address").struct.rename_fields(["town", "postcode"])
+pl.col("address").name.prefix_fields("addr_")  # or .name.map_fields(str.upper)
 
 # Unnest: promote all struct fields to top-level columns
 lf.unnest("address")

@@ -32,8 +32,8 @@ that doesn't fit in memory.
 | A cluster job, data in S3 or an Iceberg catalog, terabytes, a schedule, a query profile | Polars Nanook in Python (`.remote(ctx)`) or through the Nanook MCP server (`run_sql_query`, query profiles) | `polars-nanook` |
 | Longitude/latitude, distances, polygons, areas | GeoPolars, `.geo` expressions | `geopolars` |
 
-**If another row matches, load that skill too, before you write code.** Do the same when you
-only find out from the data, such as a column with coordinates. If the skill isn't installed,
+**Load the matching specialist skill before choosing a tool, running a query, or writing code.**
+If you discover the need while inspecting the data, load it then. If the skill isn't installed,
 use <https://docs.polars.io>.
 
 ## Install it when it is missing
@@ -96,7 +96,7 @@ result = (
   `cs.numeric().fill_null(0)` (`import polars.selectors as cs`).
 - **Types are strict.** Use `.cast()`, with `strict=False` to turn bad values into nulls.
   Parse dates with `str.to_date()` and `str.to_datetime()`.
-- **Follow warnings.** They usually name the fix.
+- **Never silence Polars warnings.** Use the warning to find and fix the cause.
 
 ## Answer a question about data
 

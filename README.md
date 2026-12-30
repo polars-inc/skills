@@ -86,9 +86,9 @@ Add the server by following
 
 **Claude.ai and Claude Desktop**
 
-Download the skills you want (`polars.zip` and the others) from the
-[latest release](https://github.com/polars-inc/skills/releases/latest) and upload
-them under **Customize > Skills**. Add the server under **Connectors**.
+Download one ZIP per skill you want from the
+[latest release](https://github.com/polars-inc/skills/releases/latest) and upload each under
+**Customize > Skills**. To use Nanook, add the Nanook MCP server under **Connectors**.
 
 ### Make Polars the default in a project
 
@@ -138,9 +138,6 @@ plugin.json, mcp.json      # Agent Plugins format, for Codex and the ChatGPT pac
 
 To release, set the same `version` in the four `plugin.json` files and run the
 Release workflow.
-
-For API lookups against the installed version of Polars, the skills can also use
-[`polars-mcp`](https://github.com/r-brink/polars-mcp), a separate local MCP server.
 
 ## License
 

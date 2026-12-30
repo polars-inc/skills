@@ -75,7 +75,8 @@ that runs can still give other numbers. The job that you deliver runs its query 
 
 Use Nanook when the data is in S3 or a catalog, when the job is scheduled or shared, or when
 this machine is too small. Query files on this machine here, with `.collect()`: remote workers
-can't read local paths.
+can't read local paths. For `'file://' uri not supported as scan`, run locally or point the
+scan at storage the workers can read.
 
 | Deployment | Choose it when |
 |---|---|
@@ -201,7 +202,8 @@ This needs `polars-nanook[pyiceberg]` and `polars[iceberg,pyarrow]`. See
 - **No account:** they can sign up at <https://nanook.polars.io>. Write and test the query on
   local or sample data first: it doesn't change.
 - **A machine without a browser:** a service account, with `NANOOK_CLIENT_ID` and
-  `NANOOK_CLIENT_SECRET`. Never ask for the values in the chat.
+  `NANOOK_CLIENT_SECRET`, or an existing token in `NANOOK_ACCESS_TOKEN`. Never ask for
+  credential values in chat.
 - **A sandbox that can't reach Nanook:** hand over the script, the command and the size.
 - **An unknown error:** <https://docs.nanook.polars.io/reference/errors/>.
 

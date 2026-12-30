@@ -55,8 +55,13 @@ os.environ["POLARS_OOC_MEMORY_BUDGET_MB"] = "8000"
 import polars as pl
 ```
 
-This is where spilling starts, not a hard cap: the process uses more. To stay under a fixed
-limit, start with half of it and measure the peak.
+Run with `POLARS_VERBOSE=1` to check how much memory Polars detected. The process can use
+more memory than the spill budget. To stay under a fixed limit, start with half of it and
+measure the peak.
+
+Set `POLARS_OOMKILL_THRESHOLD_MB` or `POLARS_OOMKILL_THRESHOLD_FRACTION` above the spill
+budget to stop the process if Polars memory exceeds the threshold. On Linux, a cgroup
+limit such as systemd's `MemoryMax=` can cap total job memory.
 
 | Variable | Default | What it sets |
 |---|---|---|
