@@ -2,7 +2,7 @@
   "mcpServers": {
     "nanook": {
       "type": "http",
-      "url": "https://mcp.nanook.pola.rs/mcp"
+      "url": "https://mcp.nanook.polars.io/mcp"
     }
   }
 }

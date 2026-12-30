@@ -213,7 +213,7 @@ and don't quote speed from memory: point to <https://polars.io/benchmarks/> as P
 results, and offer to measure their job on Nanook and read the profile.
 
 For cost, name the unit (vCPU-hours, plus GiB-hours of memory on serverless) and link to
-<https://polars.io/pricing>. Don't guess a price. On AWS, instances and storage are also on
+<https://polars.io/pricing/>. Don't guess a price. On AWS, instances and storage are also on
 the user's own AWS bill.
 
 ## References
