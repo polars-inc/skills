@@ -1,44 +1,58 @@
 {
   "name": "polars",
-  "version": "0.4.1",
-  "description": "Official Polars skill: write fast, idiomatic lazy Polars in Python, answer data questions in one shot, run SQL, handle larger-than-memory data, run queries on Polars Nanook, and translate pandas to Polars.",
+  "version": "0.5.0",
+  "description": "Query and transform tabular and geospatial data with Polars in Python or SQL. Use the Polars Nanook MCP server to run read-only SQL on serverless compute, browse catalogs and inspect query profiles.",
   "author": {
     "name": "Polars",
-    "url": "https://pola.rs"
+    "url": "https://polars.io"
   },
-  "homepage": "https://pola.rs",
+  "homepage": "https://polars.io",
   "repository": "https://github.com/polars-inc/skills",
   "license": "MIT",
   "keywords": [
     "polars",
-    "python",
-    "dataframes",
-    "lazyframe",
-    "data-processing",
-    "data-analysis",
-    "data-transformation",
-    "analytics",
     "sql",
-    "pandas"
+    "python",
+    "dataframe",
+    "data-analysis",
+    "analytics",
+    "parquet",
+    "csv",
+    "data-pipelines",
+    "etl",
+    "iceberg",
+    "lakehouse",
+    "s3",
+    "serverless",
+    "distributed",
+    "query-profiling",
+    "geospatial"
   ],
   "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Polars",
-    "shortDescription": "Fast, idiomatic Polars for Python data work",
-    "longDescription": "Teaches the agent to write fast, idiomatic Polars: lazy queries with a single collect, native expressions instead of Python functions, one-shot answers to data questions, SQL, memory limits and larger-than-memory data, remote and distributed queries on Polars Nanook, and pandas-to-Polars translation.",
+    "shortDescription": "Query data in Python and SQL",
+    "longDescription": "Ask questions about CSV, Parquet, JSON, Delta and Iceberg data, or build a pipeline, and get a Polars query that runs. The plugin has skills for Polars in Python, for SQL and the polars command line, for coordinates and areas with GeoPolars, and for running queries on Polars Nanook: serverless compute, Iceberg catalogs and scheduled jobs. Sign in to the Polars Nanook MCP server to run read-only SQL on workspace data using serverless compute, browse and add catalogs, investigate slow queries, and start and stop compute. With the polars-nanook package, enable_monitoring sends the plan and runtime metrics from local Polars queries to your Nanook workspace for profiling. Remote SQL can start a small serverless cluster. Compute on Polars Nanook is billed to the connected account. The skills for local data work without an account.",
     "developerName": "Polars",
     "category": "Developer Tools",
     "capabilities": [
       "Read",
       "Write"
     ],
-    "websiteURL": "https://pola.rs",
-    "brandColor": "#0075FF",
+    "websiteURL": "https://polars.io",
+    "supportURL": "https://polars.io/contact/",
+    "privacyPolicyURL": "https://polars.io/legal/privacy-statement/",
+    "termsOfServiceURL": "https://polars.io/legal/terms-of-use/",
     "defaultPrompt": [
-      "Help me write fast Polars queries.",
-      "Translate this pandas code to Polars.",
-      "Analyze this CSV file.",
-      "Generate insights from these numbers."
-    ]
+      "What were the top 10 products by growth last quarter in sales.csv?",
+      "How many orders did we get per country last month? Use the sales.orders table in our catalog.",
+      "Why was my last query on Polars Nanook slow?"
+    ],
+    "brandColor": "#1E6BFF",
+    "composerIcon": "./assets/icon.png",
+    "composerIconDark": "./assets/icon-dark.png",
+    "logo": "./assets/icon.png",
+    "logoDark": "./assets/icon-dark.png"
   }
 }

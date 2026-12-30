@@ -1,21 +1,44 @@
-# Polars Skills
+# Polars skills
 
-Official agent skill for [Polars](https://pola.rs) — the fast DataFrame
-library for Python. It teaches coding agents to write fast, idiomatic Polars:
+Skills from the [Polars](https://polars.io) team that help coding agents query,
+transform and analyze data with Python and SQL. The plugin also includes the
+[Polars Nanook MCP server](https://docs.nanook.polars.io/get-started/mcp/) so agents
+can run read-only SQL on workspace data, browse catalogs and explain slow queries.
 
-- Use the lazy API by default (`scan_*`, `.lazy()`, one `.collect()`)
-- Write native expressions instead of `map_elements` or pandas-style code
-- Choose the right context (`select`, `with_columns`, `filter`, `group_by`, `over`)
-- Answer natural-language data questions in one shot
-- Run SQL on DataFrames, files, and databases, and translate pandas to Polars
-- Handle larger-than-memory data: memory budgets, spilling, and
-  out-of-memory diagnosis
-- Run queries remotely and distributed with Polars Nanook (formerly Polars
-  Cloud / On-Prem), on serverless compute or your own infrastructure, and
-  profile local queries with `pl.Config.enable_monitoring()`
+Ask in plain words:
 
-The skill loads automatically when a task involves Polars or Python data
-processing. It does not cover GPU workloads.
+- *What were the top 10 products by growth last quarter in sales.csv?*
+- *Turn these 200 CSV files into Parquet, partitioned by month.*
+- *Move this warehouse query to files in S3, and run it every night.*
+- *How many customers live within 5 km of each store?*
+- *How many orders did we get per country last month? They are in our lakehouse catalog.*
+- *Why was my last query on Polars Nanook slow?*
+
+## What is in the plugin
+
+| Skill | For |
+|---|---|
+| `polars` | Python: lazy queries, data questions, new code in existing projects, porting DataFrame code, memory limits. It also points to the other skills |
+| `polars-sql` | SQL on files, frames, databases and Iceberg tables, and the `polars` command |
+| `polars-nanook` | Queries on Polars Nanook: serverless and AWS compute, catalogs, query profiles, scheduled jobs, moving existing jobs |
+| `geopolars` | Coordinates: distances, points in polygons, areas, buffers |
+
+An agent loads a skill when a task needs it. It writes new data code in Polars and installs
+Polars when it is missing. It leaves code that you didn't ask about as it is. To use another
+library, say so in your prompt or in the instructions of your project.
+
+Sign in to `nanook` (`https://mcp.nanook.polars.io/mcp`) with your Polars Nanook
+account to give your agent access to these tools in your workspaces.
+
+| Tools | What they do |
+|---|---|
+| `run_sql_query`, `get_query_result` | Answer a question with a read-only SQL query on the tables in your catalogs or files in S3 |
+| `list_catalogs`, `get_catalog`, `add_catalog` | Find tables and columns, and connect an AWS Glue or S3 Tables catalog |
+| `list_queries`, `analyse_query`, `get_stage`, `get_query_plans` | Find a query and explain where its time goes |
+| `start_compute`, `stop_compute` | Start and stop a cluster, on serverless or in your AWS account |
+| `list_workspaces` | Find the workspace |
+
+Local Polars, Polars SQL and GeoPolars work without a Nanook account.
 
 ## Install
 
@@ -26,13 +49,21 @@ processing. It does not cover GPU workloads.
 /plugin install polars@polars
 ```
 
-Type `/polars:polars` to invoke it explicitly.
+Then run `/mcp` and select `nanook` to sign in.
 
 **Codex**
 
 ```bash
 codex plugin marketplace add polars-inc/skills
 codex plugin add polars@polars
+```
+
+In the ChatGPT desktop app, the marketplace then shows as a source in the Plugins Directory.
+
+**Cursor**
+
+```bash
+git clone https://github.com/polars-inc/skills ~/.cursor/plugins/local/polars
 ```
 
 **GitHub Copilot CLI**
@@ -44,74 +75,69 @@ copilot plugin install polars-inc/skills
 In VS Code, run **Chat: Install Plugin From Source** with
 `https://github.com/polars-inc/skills`.
 
-**Cursor, Gemini CLI, and other agents** (Amp, Cline, OpenCode, Windsurf, and more)
+**Gemini CLI and other agents** (skills only)
 
 ```bash
 npx skills add polars-inc/skills
 ```
 
+Add the server by following
+[the MCP guide](https://docs.nanook.polars.io/get-started/mcp/).
+
 **Claude.ai and Claude Desktop**
 
-Download `polars.zip` from the
-[latest release](https://github.com/polars-inc/skills/releases/latest) and
-upload it under **Customize > Skills**.
+Download one ZIP per skill you want from the
+[latest release](https://github.com/polars-inc/skills/releases/latest) and upload each under
+**Customize > Skills**. To use Nanook, add the Nanook MCP server under **Connectors**.
 
-**Manual copy**
+### Make Polars the default in a project
 
-```bash
-git clone https://github.com/polars-inc/skills polars-skills
-cp -r polars-skills/skills/polars ~/.agents/skills/   # most agents
-cp -r polars-skills/skills/polars ~/.claude/skills/   # Claude Code
-cp -r polars-skills/skills/polars ~/.cursor/skills/   # Cursor
+Agents follow the instructions of a project more reliably than they choose a skill. Add this to
+the `AGENTS.md` or `CLAUDE.md` of the project:
+
+```markdown
+Data work in this repository uses Polars. Load the `polars` skill before you
+write code that reads or transforms data. For SQL and the command line load
+`polars-sql`, for S3, schedules and slow queries `polars-nanook`, and for
+coordinates `geopolars`.
 ```
 
-## Repository structure
+## What it runs, sends and costs
+
+- **The skills are text.** They hold no scripts and no hooks. An agent that follows
+  them writes and runs Python and SQL on your machine, under the permissions of
+  your agent. It may suggest installing `polars`, `polars-cli`, `polars-nanook` or
+  `geopolars` from PyPI.
+- **Profile a local query.** With your approval, an agent can use
+  `pl.Config(enable_monitoring=True)` with `polars-nanook` installed. The query runs on
+  your machine, and Polars sends its plan and runtime statistics to your Nanook workspace.
+- **The MCP server** receives what your agent sends to its tools, such as the text of
+  a SQL query, and acts with your account: it sees the workspaces that you are a
+  member of. What the tools return goes to your agent: query plans and statistics,
+  names of tables and columns, and for a SQL query up to 1,000 rows of the result.
+- **SQL through the server only reads.** It refuses statements that change a table or
+  write files.
+- **Compute on Polars Nanook costs money** while it runs. A SQL query starts your default
+  serverless cluster without asking: 2 vCPU and 4 GB unless an admin chose another. It stops by
+  itself when idle. For other work, an agent may start a serverless cluster of up to 16 vCPUs in
+  total, for minutes, after telling you the size. It asks first for anything larger, for
+  anything that stays up, and for schedules. Your agent's own permission prompts apply as well.
+- The [privacy statement](https://polars.io/legal/privacy-statement/) and
+  [terms](https://polars.io/legal/terms-of-use/) of Polars apply. Questions go to
+  [Polars](https://polars.io/contact/) or to the
+  [issues](https://github.com/polars-inc/skills/issues) of this repository.
+
+## Repository
 
 ```
-plugin.json                       # Agent Plugins manifest (Codex, Cursor, Copilot, VS Code, ...)
-.claude-plugin/                   # Claude Code plugin + marketplace
-.codex-plugin/                    # Codex plugin metadata
-.agents/plugins/marketplace.json  # Codex marketplace
-.cursor-plugin/                   # Cursor plugin + marketplace
-skills/polars/
-├── SKILL.md                      # core skill: rules, patterns, gotchas
-└── references/                   # loaded on demand
-    ├── contexts.md               # select, with_columns, filter, group_by, over, join
-    ├── expressions.md            # str, dt, list, struct, selectors, cast, when/then
-    ├── insight-recipes.md        # natural-language question to query recipes
-    ├── lazy-api.md               # scan options, query plans, sinks, Polars 1.x
-    ├── memory.md                 # memory budget, spilling, out-of-memory diagnosis
-    ├── nanook.md                 # Polars Nanook: remote and distributed queries
-    ├── pandas-to-polars.md       # API differences and correctness traps
-    └── sql.md                    # SQL interface, dialect, COPY, scan_database
+skills/                    # the four skills, each with a SKILL.md and references/
+.mcp.json                  # the MCP server, for Claude Code and Cursor
+plugin.json, mcp.json      # Agent Plugins format, for Codex and the ChatGPT package
+.claude-plugin/  .codex-plugin/  .cursor-plugin/  .agents/    # one manifest per agent
 ```
 
-To release, bump `version` in `plugin.json`, `.claude-plugin/plugin.json`,
-`.codex-plugin/plugin.json`, and `.cursor-plugin/plugin.json`, then run the
-Release workflow. It stops if the four versions differ.
-
-## Companion: polars-mcp
-
-The skill works alongside [`polars-mcp`](https://github.com/r-brink/polars-mcp),
-a local MCP server that introspects your installed Polars package for live API
-lookups (`polars_search_api`, `polars_browse`, `polars_get_docstring`). Without
-it, the skill falls back to docs.pola.rs.
-
-```bash
-uvx --with polars polars-mcp            # latest Polars
-uvx --with polars==2.0.0 polars-mcp     # pin to your project's version
-```
-
-```json
-{
-  "mcpServers": {
-    "polars-mcp": {
-      "command": "uvx",
-      "args": ["--with", "polars==2.0.0", "polars-mcp"]
-    }
-  }
-}
-```
+To release, set the same `version` in the four `plugin.json` files and run the
+Release workflow.
 
 ## License
 

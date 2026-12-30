@@ -1,29 +1,14 @@
-# String, Temporal, List, Struct Expressions
-
-Load this file when a task involves text processing, date/time arithmetic,
-nested data, or multi-type column selection.
+# Expressions: strings, dates, lists, structs, selectors
 
 ## Contents
 
-Finding & verifying expressions in the API reference; `str.*` (includes
-parsing strings to dates/datetimes); `dt.*` (includes window grouping on
-timestamps); `list.*`; `struct.*`; expression expansion & selectors;
-casting; `when / then / otherwise`.
+Look up a method; strings, with parsing dates; temporal, with grouping on time; lists;
+structs; expression expansion and selectors; casting; `when / then / otherwise`.
 
-## Finding & verifying expressions in the API reference
+## Look up a method
 
-The snippets below are a fast path. For any method you are not certain about
-— or a namespace not covered here — **fetch the live docs rather than
-guessing**.
-
-**Prefer `polars-mcp`** when it is installed in the project environment
-(`polars_search_api("keyword")` / `polars_get_docstring("Expr.str.contains")`).
-**Fall back to `WebFetch`** when it isn't: fetch
-`https://docs.pola.rs/api/python/stable/reference/expressions/<slug>.html`
-(use `stable`) and ask for every method in the
-namespace with its current signature and a one-line description.
-
-### Category → URL map
+Use `help(pl.col("c").str.contains)` to check a method in the installed version of Polars.
+For expression documentation, see `https://docs.polars.io/api/python/stable/reference/expressions/<slug>.html`.
 
 | Need | Slug |
 |---|---|
@@ -32,12 +17,14 @@ namespace with its current signature and a one-line description.
 | `bin.*` — encode / decode / contains | `binary` |
 | `is_between`, `is_in`, `is_duplicated`, `is_unique`, `any`, `all`, `not_` | `boolean` |
 | `cat.*` — categoricals | `categories` |
-| `alias`, `exclude`, column references | `columns` |
-| `abs`, `log`, `sqrt`, trig, `rank`, `rolling_*`, `cum_*`, `diff`, `pct_change`, `hist`, `rolling_mean_by`/`rolling_sum_by`/`rolling_*_by` (rolling on irregular timestamps), `ewm_mean_by`, `replace`, `replace_strict` | `computation` |
+| `pl.col`, `alias`, `exclude`, column references | `columns` |
+| `abs`, `log`, `sqrt`, trig, `rank`, `rolling_*`, `cum_*`, `diff`, `pct_change`, `hist`, `rolling_mean_by`/`rolling_sum_by`/`rolling_*_by` (rolling on irregular timestamps), `ewm_mean_by` | `computation` |
 | `ext.*` — custom extension types | `extension` |
-| `pl.when`, `pl.lit`, `pl.col`, `pl.coalesce`, `pl.all_horizontal`, `pl.sum_horizontal`, `pl.concat_str`, `pl.int_range`, `pl.struct`, `pl.date_range`, `pl.datetime_range`, `pl.date_ranges`, `pl.datetime_ranges`, `pl.arg_sort_by`, `pl.business_day_count`, `pl.sql_expr` | `functions` |
+| `pl.when`, `pl.lit`, `pl.coalesce`, `pl.all_horizontal`, `pl.sum_horizontal`, `pl.concat_str`, `pl.int_range`, `pl.struct`, `pl.date_range`, `pl.datetime_range`, `pl.date_ranges`, `pl.datetime_ranges`, `pl.arg_sort_by`, `pl.business_day_count`, `pl.sql_expr` | `functions` |
 | `list.*` | `list` |
-| `filter`, `sort`, `head`/`tail`/`slice`, `gather`, `gather_every`, `shift`, `fill_null`, `cast`, `over`, `top_k`, `top_k_by`, `bottom_k_by` | `modify_select` |
+| `filter`, `sort`, `head`/`tail`/`slice`, `gather`, `gather_every`, `shift`, `fill_null`, `cast`, `replace`, `replace_strict`, `top_k`, `top_k_by`, `bottom_k_by` | `modify_select` |
+| `over`, `rolling` | `window` |
+| `map.*` — the Map dtype | `map` |
 | `meta.*` — expression introspection | `meta` |
 | Misc helpers | `miscellaneous` |
 | `name.prefix`, `name.suffix`, `name.to_lowercase`, `name.map`, `name.keep` | `name` |
@@ -66,7 +53,7 @@ pl.col("text").str.strip_chars(" ,-")           # strip specific characters
 
 pl.col("text").str.replace(r"\d+", "#")         # first match; patterns are regex
 pl.col("text").str.replace("a.b", "-", literal=True)  # literal match
-pl.col("text").str.replace("old", "new", n=2)   # first 2 matches
+pl.col("text").str.replace("old", "new", n=2)   # first 2 matches, plain text only
 pl.col("text").str.replace_all(r"\s+", " ")     # all matches
 
 pl.col("text").str.slice(0, 5)                  # chars 0..5
@@ -95,12 +82,12 @@ pl.col("d").str.to_date()
 # ISO datetimes like "2024-01-15T09:30:00"
 pl.col("d").str.to_datetime()
 
-# Custom format — pandas directives carry over, except %f (microseconds),
-# which becomes %.f in Polars (%.f parses ".123456" correctly)
+# Custom format — most strftime directives carry over. .%f (microseconds) becomes
+# %.f in Polars, dot included. %z reads "+02:00"; for a trailing Z use %#z
 pl.col("d").str.to_datetime("%Y-%m-%d %H:%M:%S%.f")
 
-# Strings contain time but you want date precision: parse then truncate
-pl.col("d").str.to_datetime().dt.truncate("1d")
+# Strings contain time but you want the date: parse, then take it
+pl.col("d").str.to_datetime().dt.date()
 
 # Non-strict parse: null on failure instead of raising
 pl.col("d").str.to_date(strict=False)
@@ -172,7 +159,7 @@ List columns hold a variable-length list per row.
 
 ```python
 pl.col("tags").list.len()                   # length of each list
-pl.col("tags").list.first()                 # also: last(), get(2)
+pl.col("tags").list.first()                 # also: last(), get(2, null_on_oob=True)
 pl.col("tags").list.slice(1, 3)             # sublist [1, 2, 3]
 pl.col("tags").list.head(2)                 # first 2 (also: tail)
 
@@ -206,6 +193,7 @@ pl.col("address").struct.field("zip_code")
 
 # Rename fields
 pl.col("address").struct.rename_fields(["town", "postcode"])
+pl.col("address").name.prefix_fields("addr_")  # or .name.map_fields(str.upper)
 
 # Unnest: promote all struct fields to top-level columns
 lf.unnest("address")
@@ -227,10 +215,7 @@ pl.col("payload").str.json_decode(pl.Struct({"id": pl.Int64, "name": pl.String})
 
 ## Expression expansion & selectors — `polars.selectors`
 
-One expression can expand to many columns, resolved against the schema when
-the query runs. Prefer this over building one expression per column in a
-Python loop or comprehension: expanded expressions run in parallel in one
-context, and the code does not need to know the column list up front.
+One expression can cover many columns, so you don't need a loop:
 
 ```python
 pl.col("height", "weight")      # explicit names
@@ -240,16 +225,15 @@ pl.all()                        # every column (same as pl.col("*"))
 pl.all().exclude("id")          # everything but
 ```
 
-Selectors are the richer form: they refer to groups of columns by type or
-name pattern, and compose with set operations.
+Selectors pick columns by type or name, and you can combine them:
 
 ```python
 import polars.selectors as cs
 
 # By dtype family
-cs.numeric()        # Int*, UInt*, Float*
+cs.numeric()        # Int*, UInt*, Float*, Decimal
 cs.integer()        # Int*, UInt*
-cs.float()          # Float32, Float64
+cs.float()          # Float16, Float32, Float64
 cs.string()         # String
 cs.boolean()
 cs.temporal()       # Date, Datetime, Duration, Time
@@ -284,15 +268,16 @@ Caveats:
 - One `col()` call cannot mix names/regexes with dtypes — use a selector, or
   two calls.
 - An expanded expression keeps each source name, so two expansions over
-  overlapping columns raise `DuplicateError`. Rename the whole set with
+  overlapping columns raise a duplicate-name error. Rename the whole set with
   `.name.suffix()` / `.name.prefix()` / `.name.map(fn)`; `.alias()` names a
   single output only.
 - A selector's operators are overloaded for set algebra (`|`, `-`, `&`, `~`).
   Call `.as_expr()` first when you want the expression meaning instead —
   e.g. `(~cs.boolean().as_expr())` to negate boolean *values* rather than
   take the complement of the selected columns.
-- Expansion that matches nothing produces no columns rather than an error, so
-  a typo'd pattern shows up as a missing (or empty) result, not an exception.
+- A pattern or dtype that matches nothing produces no columns rather than an error,
+  so a typo in it shows up as a missing (or empty) result. `cs.by_name("typo")` does
+  raise.
 
 ---
 
@@ -300,7 +285,7 @@ Caveats:
 
 ```python
 # Strict (default) — raises on values that cannot be cast
-pl.col("price").cast(pl.Float64)   # also pl.Int32, pl.Boolean, pl.Categorical
+pl.col("price").cast(pl.Float64)   # also pl.Int32, pl.Categorical; for text booleans: pl.col("s") == "true"
 
 # Non-strict — converts unparseable values to null instead of raising
 pl.col("price").cast(pl.Float64, strict=False)
@@ -330,7 +315,7 @@ values in `pl.lit()`.
     .alias("age_group")
 )
 
-# Multiple conditions (CASE WHEN)
+# Several conditions: the first one that matches wins
 (
     pl.when(pl.col("score") >= 90).then(pl.lit("A"))
     .when(pl.col("score") >= 80).then(pl.lit("B"))
@@ -343,7 +328,7 @@ values in `pl.lit()`.
 pl.col("v").fill_null(0)
 pl.col("v").fill_null(strategy="forward")     # also: "backward"
 
-# SUM(CASE WHEN ...) inside agg() — then() can take another column
+# A sum over some rows only, inside agg(): then() can take another column
 lf.group_by("dept").agg(
     pl.when(pl.col("status") == "active")
       .then(pl.col("salary"))
